@@ -1,6 +1,6 @@
 # Portfolio V3 — navigazione e interazioni
 
-Verifiche locali del 5 dicembre 2026 sul branch `feature/portfolio-v3-experience`. Il build usato per il browser era `noindex`; i test non hanno inviato il form né pubblicato contenuti. La baseline V2 e il primo redesign V3 sono documentati in [V3_BASELINE.md](V3_BASELINE.md) e [V3_QA.md](V3_QA.md).
+Verifiche locali del 5 dicembre 2026 sul V3 interattivo, ora integrato in `main` dalla PR #10. Il branch `feature/portfolio-v3-experience` conserva questi risultati durante la risoluzione della PR #11. Il build usato per il browser era `noindex`; i test non hanno inviato il form né pubblicato contenuti. La baseline V2 e il primo redesign V3 sono documentati in [V3_BASELINE.md](V3_BASELINE.md) e [V3_QA.md](V3_QA.md).
 
 ## Confronto visivo
 
@@ -50,6 +50,8 @@ Questi punteggi non rappresentano LCP, INP o CLS al 75° percentile in produzion
 - 12 test Python e 42 test JavaScript superati, compresi ricerca, routing lingua, Quick Action, Formspree e contenuti editoriali sintetici.
 - `tools/test_build_modes.py`: locale/preview `noindex`, simulazione main indicizzabile e tre CV approvati superati.
 - `tools/check_public_safety.py` e `tools/test_public_safety.py`: superati; l'allowlist ammette soltanto i tre JSON localizzati sotto `public/search-index/`.
-- Scansione Gitleaks, CI e preview dell'ultimo commit: da registrare dopo il push del branch.
+- Gitleaks sul diff staged e sulla cronologia: nessun rilievo. La [PR #10](https://github.com/samueldvi/personal-portfolio/pull/10) ha superato i job GitHub `Build, tests and publication checks` e `Gitleaks history scan`; il check Cloudflare Pages ha riportato un deployment di preview riuscito.
+
+La [preview Cloudflare](https://feature-portfolio-v3-interac.samuel-okotako.pages.dev/) è stata verificata via HTTP su 14 percorsi/asset: root, tre lingue, elenco e dettaglio progetto, Contatti, ricerca, script, CV EN e pagine di errore. Le pagine localizzate hanno `noindex` e nessun canonical; `sitemap.xml` non è disponibile nella preview. L'URL inesistente sotto `/en/` ha restituito **HTTP 404** con meta `noindex`. Il file diretto `/en/404.html` ha risposto con 308 verso il percorso normalizzato e poi 200, mentre l'URL inesistente resta 404. L'indice EN e gli script della ricerca nella preview coincidono byte per byte con l'output del commit. Chrome ha ripetuto sulla preview le 54 combinazioni percorso/larghezza, i nove controlli a testo 200%, il menu senza JavaScript, ricerca, Escape e le quattro visualizzazioni light/dark senza errori rilevati.
 
 Il nuovo CV italiano corretto è solo una proposta privata, fuori da `public/`; [V3_CV_REVIEW.md](V3_CV_REVIEW.md) riassume le verifiche e le condizioni per un'eventuale sostituzione.
