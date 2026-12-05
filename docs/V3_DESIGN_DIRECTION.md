@@ -43,3 +43,15 @@ Misurare prima e dopo con lo stesso ambiente e le stesse condizioni: dimensione 
 4. Inserire una sezione Writing vuota o presentare un prototipo come esito commerciale.
 5. Rendere il rilevamento lingua un ostacolo all'accesso diretto o all'indicizzazione delle pagine localizzate.
 6. Aggiungere librerie, canvas o effetti continui senza un beneficio dimostrato per comprensione e usabilità.
+
+## Estensione interattiva V3
+
+Il posizionamento pubblico principale è ora **Data Management | Data Engineering & Governance**. La homepage mantiene il nome e la proposta di valore in cima, seguiti da tre case study verificati. Le informazioni sul tirocinio, i progetti personali e quelli ITS restano distinte. La data di fine tirocinio non è documentata in modo univoco: nelle pagine del branch compare solo l'anno `2026`.
+
+L'header usa il monogramma SO, due link prioritari a Progetti e Contatti su desktop, ricerca, un unico selettore lingua, tema e un menu secondario. I menu sono elementi HTML `details` e `summary`: rimangono utilizzabili senza JavaScript. Uno script piccolo aggiunge Escape, ripristino del focus e chiusura dopo la selezione. Il vetro è limitato a header e pannelli, con superficie opaca come fallback CSS. I target interattivi principali hanno altezza minima di 44 CSS px.
+
+La Command Palette usa un indice JSON statico, generato separatamente per IT/EN/FR dai soli record pubblicati. Il browser carica l'indice solo all'apertura; la ricerca non invia query a servizi esterni e mostra i risultati tramite `textContent`. I risultati restano link ordinari. `Cmd/Ctrl+K`, frecce, Enter, Escape e ripristino del focus sono miglioramenti progressivi. La pagina Writing esiste come percorso stabile, ma il collegamento in menu, footer e ricerca appare soltanto nelle lingue con articoli pubblicati.
+
+Le azioni rapide sono presenti soltanto nelle card dei tre progetti in evidenza. La navigazione principale al case study resta un link diretto; il dialogo aggiunge copia del link e, quando disponibile, accesso al repository. Nessun dialogo appare automaticamente. La sezione Help fornisce collegamenti concreti a contatti, CV, progetti, esperienza e segnalazione di problemi del sito. Il footer mostra l'anno corrente con fallback HTML generato alla build e aggiornamento locale JavaScript.
+
+Le nuove interazioni non richiedono un framework o un servizio remoto. La verifica puntuale del rendering, dei pesi e del comportamento è registrata in `V3_INTERACTIVE_QA.md`.

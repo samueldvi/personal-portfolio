@@ -15,6 +15,8 @@ TEXT_SUFFIXES = {'.py', '.js', '.cjs', '.html', '.css', '.md', '.json', '.yaml',
 PRIVATE_SUFFIXES = {'.pem', '.p12', '.pfx', '.key', '.sqlite', '.sqlite3', '.db', '.csv', '.tsv', '.xlsx', '.xls', '.log', '.bak', '.tmp', '.zip'}
 RAW_ORIGINAL = re.compile(r'^IMG_.*\.(?:heic|jpe?g|png)$', re.I)
 PRIVATE_NAME = re.compile(r'passport|passaporto|carta.?identit|tessera.?sanitaria|codice.?fiscale|(^|[_-])iban([_.-]|$)|contratto|bank.?statement', re.I)
+PUBLIC_ASSET_SUFFIXES = {'.html', '.css', '.js', '.svg', '.webp', '.jpg', '.jpeg', '.png', '.woff2', '.txt', '.xml', '.pdf'}
+PUBLIC_SEARCH_INDEXES = {Path(f'public/search-index/{lang}.json') for lang in ('it', 'en', 'fr')}
 SECRETS = {
     'private key': re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'),
     'AWS access key': re.compile(r'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b'),
@@ -99,7 +101,7 @@ def check():
                 issues.append(f'Embedded image metadata in {label}: {", ".join(sorted(metadata))}')
         if suffix == '.pdf' and label not in approved_pdfs:
             issues.append(f'PDF needs an explicit privacy and publication review: {label}')
-        if relative.parts[0] == 'public' and (suffix not in {'.html', '.css', '.js', '.svg', '.webp', '.jpg', '.jpeg', '.png', '.woff2', '.txt', '.xml', '.pdf'} and file.name not in {'.generated-by-build-pages', '_redirects'}):
+        if relative.parts[0] == 'public' and (suffix not in PUBLIC_ASSET_SUFFIXES and file.name not in {'.generated-by-build-pages', '_redirects'} and relative not in PUBLIC_SEARCH_INDEXES):
             issues.append(f'Unexpected public asset type: {label}')
         if suffix in TEXT_SUFFIXES and file.stat().st_size < 2_000_000:
             text = file.read_text(encoding='utf-8', errors='replace')
