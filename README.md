@@ -9,10 +9,11 @@ Sito personale di Samuel Okotako. Presenta progetti documentati di Data Engineer
 Python (sola libreria standard) genera HTML statico da template condivisi, registri `content/` e dizionari IT/EN/FR. L'interfaccia usa CSS e JavaScript vanilla, font locali e immagini responsive. Cloudflare Pages pubblica la cartella `public/`; Formspree gestisce il modulo di contatto.
 
 - Pagine e case study completi in italiano, inglese e francese, con selezione manuale della lingua.
-- Tema Auto/Light/Dark, navigazione accessibile, pagina 404 localizzata e layout responsive.
+- Tema Auto/Light/Dark, navigazione accessibile con menu nativo, pagina 404 localizzata e layout responsive.
+- Ricerca globale da indice statico localizzato, con Command Palette `Cmd/Ctrl+K`; azioni rapide facoltative sulle card dei case study.
 - Tre CV Data Engineer approvati, uno per lingua, disponibili sotto `/cv/`.
 - Canonical, hreflang, sitemap e Open Graph in produzione; preview e build locali `noindex`.
-- L'archivio Scritti è navigabile nelle tre lingue, con ricerca progressiva quando esistono articoli; galleria, Life & Moments e iniziative appaiono nella navigazione solo con contenuti pubblicabili.
+- Il percorso Scritti è predisposto nelle tre lingue; il link di navigazione e l'indice globale lo mostrano solo nelle lingue con articoli pubblicati. Galleria, Life & Moments e iniziative appaiono nella navigazione solo con contenuti pubblicabili.
 
 ## Architettura
 
@@ -21,7 +22,7 @@ Python (sola libreria standard) genera HTML statico da template condivisi, regis
 | `build_pages.py`, `site_content.py`, `site_config.py` | Template, validazione delle traduzioni e modalità SEO |
 | `translations/it.json`, `en.json`, `fr.json` | Copy localizzato e case study |
 | `content/` | Registri di progetti, media, documenti e contenuti editoriali; [convenzioni](content/README.md) |
-| `style.css`, `script.js`, `contact-form.js` | Design system, interazioni e invio del modulo |
+| `style.css`, `script.js`, `site-search.js`, `quick-actions.js`, `contact-form.js` | Design system, navigazione, ricerca locale, azioni rapide e invio del modulo |
 | `assets/` | Font, immagini e tre PDF approvati |
 | `public/` | Output generato e distribuito; non modificare manualmente |
 | `editorial/` | Migrazione Supabase, pannello amministrativo isolato ed export di revisione; non distribuito nel sito pubblico |
@@ -30,7 +31,7 @@ Python (sola libreria standard) genera HTML statico da template condivisi, regis
 
 Le verifiche dell'integrazione V2 e i limiti ancora aperti sono documentati in [docs/V2_INTEGRATION_STATUS.md](docs/V2_INTEGRATION_STATUS.md). Il pannello editoriale resta separato dal sito pubblico.
 
-La direzione visiva V3 e le misure prima/dopo sono in [docs/V3_DESIGN_DIRECTION.md](docs/V3_DESIGN_DIRECTION.md), [docs/V3_BASELINE.md](docs/V3_BASELINE.md) e [docs/V3_QA.md](docs/V3_QA.md). La homepage presenta tre case study documentati, poi esperienza e formazione; mostra gli articoli solo se pubblicati nella lingua corrente.
+La direzione visiva V3 e le misure prima/dopo sono in [docs/V3_DESIGN_DIRECTION.md](docs/V3_DESIGN_DIRECTION.md), [docs/V3_BASELINE.md](docs/V3_BASELINE.md), [docs/V3_QA.md](docs/V3_QA.md) e [docs/V3_INTERACTIVE_QA.md](docs/V3_INTERACTIVE_QA.md). La homepage presenta tre case study documentati, poi esperienza e formazione; mostra gli articoli solo se pubblicati nella lingua corrente. La proposta di correzione del nuovo CV italiano rimane privata ed è descritta senza dati sensibili in [docs/V3_CV_REVIEW.md](docs/V3_CV_REVIEW.md).
 
 Gli stessi componenti producono `/it/`, `/en/` e `/fr/`, inclusi `/about/`, `/projects/`, `/experience/`, `/contact/` e tre case study per lingua. `content/projects.json` contiene anche bozze escluse dall'output. Il PoC di Data Governance usa dati sintetici ed è separato dal tirocinio Spindox. Le evidenze e le lacune dei progetti sono annotate in [content/CASE_STUDY_AUDIT.md](content/CASE_STUDY_AUDIT.md).
 
@@ -52,6 +53,7 @@ python3 -B check_site.py
 python3 -B tools/test_build_modes.py
 python3 -B tools/check_public_safety.py
 python3 -B tools/test_public_safety.py
+python3 -B -m unittest discover -s tests -v
 node --test tests/*.test.cjs
 git diff --check
 ```

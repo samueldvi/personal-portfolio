@@ -3,6 +3,7 @@
 from html.parser import HTMLParser
 from html import escape
 import hashlib
+import json
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 import sys
@@ -108,7 +109,7 @@ def check():
         assert all(f'class="{section}' in home for section in ('home-hero', 'home-featured', 'home-path', 'home-contact')), f'Incomplete homepage: {lang}'
         assert home.count('class="home-project"') == len(PROJECT_DETAILS[:3]), f'Featured projects mismatch: {lang}'
         assert f'id="hero-title"><span>{escape(CONTENT[lang]["hero_title"])}</span>' in home and escape(CONTENT[lang]['hero_title_follow']) in home, f'Home value proposition missing: {lang}'
-        assert 'Samuel Okotako <span>' + escape(CONTENT[lang]['hero_role']) + '</span>' in home, f'Homepage identity or role missing: {lang}'
+        assert '<strong>Samuel Okotako</strong><span>' + escape(CONTENT[lang]['hero_role']) + '</span>' in home, f'Homepage identity or role missing: {lang}'
         assert 'aria-current="page"' in home, f'Active homepage navigation missing: {lang}'
         assert home.count('class="home-project__facts"') == min(3, len(PROJECT_DETAILS)), f'Homepage project evidence missing: {lang}'
         assert all(escape(item['translations'][lang]['home_role']) in home for item in PROJECT_DETAILS[:3]), f'Homepage contributions missing: {lang}'
@@ -133,7 +134,7 @@ def check():
         assert 'contact-form.js' in contact and 'data-form-status' in contact and 'aria-live="polite"' in contact, f'Accessible AJAX form missing: {lang}'
         assert 'https://formspree.io/legal/privacy-policy/' in contact, f'Privacy notice missing: {lang}'
         email = 'samuel.okotako.work@gmail.com'
-        assert contact.count('href="mailto:') == 1 and f'<a class="contact-email" href="mailto:{email}">{email}</a>' in contact, f'Professional mailto missing or duplicated: {lang}'
+        assert contact.count('class="contact-email"') == 1 and f'<a class="contact-email" href="mailto:{email}">{email}</a>' in contact, f'Professional mailto missing or duplicated: {lang}'
         education = (PUBLIC / lang / 'experience' / 'index.html').read_text(encoding='utf-8')
         assert 'id="experience-projects-title"' in education, f'Personal projects must have a separate experience section: {lang}'
         assert education.count('class="module-grade"') == 28, f'Incomplete ITS module table: {lang}'
@@ -181,6 +182,28 @@ def check():
         assert page.lang in LANGS, f'Missing language: {file}'
         assert page.title.strip() and page.description.strip(), f'Missing title or description: {file}'
         pages[file.resolve()] = page
+    for lang in LANGS:
+        home = (PUBLIC / lang / 'index.html').read_text(encoding='utf-8')
+        assert home.count('class="language-switch"') == 1 and 'id="navPanel"' in home, f'Shared language/menu controls missing: {lang}'
+        assert 'id="commandPalette"' in home and 'id="siteHelpTitle"' in home and 'data-current-year' in home, f'Search, Help or footer missing: {lang}'
+        index_file = PUBLIC / 'search-index' / f'{lang}.json'
+        assert index_file.is_file(), f'Missing search index: {lang}'
+        entries = json.loads(index_file.read_text(encoding='utf-8'))
+        assert isinstance(entries, list) and len(entries) >= len(routes()) + len(PROJECTS), f'Incomplete search index: {lang}'
+        if not any(lang in item['languages'] for item in ARTICLES):
+            assert f'/{lang}/writing/' not in {entry['url'] for entry in entries}, f'Empty Writing route indexed: {lang}'
+            assert f'href="/{lang}/writing/"' not in home, f'Empty Writing route shown on home: {lang}'
+        for entry in entries:
+            assert set(entry) == {'title', 'description', 'url', 'type'} and all(isinstance(value, str) and value for value in entry.values()), f'Invalid search entry: {lang}'
+            assert entry['url'].startswith(f'/{lang}/') and all(part not in entry['url'] for part in ('editorial', 'fashion-book', '/drafts/')), f'Private search URL: {lang}'
+            target, fragment = resolve(PUBLIC / lang / 'index.html', entry['url'])
+            assert target in pages and (not fragment or fragment in pages[target].ids), f'Broken search result: {lang} {entry["url"]}'
+        search_urls = {entry['url'] for entry in entries}
+        for item in ARTICLES:
+            assert (f'/{lang}/writing/{item["slug"]}/' in search_urls) == (lang in item['languages']), f'Wrong article language in search: {lang}'
+        for item in ALL_PROJECTS:
+            if item.get('status') == 'draft':
+                assert item['id'] not in ' '.join(search_urls), f'Draft project indexed: {lang}/{item["id"]}'
     for lang in LANGS:
         localized = [(file, page) for file, page in pages.items() if page.lang == lang and file.name != '404.html']
         titles = [page.title for _, page in localized]
