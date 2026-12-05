@@ -32,7 +32,7 @@ La navbar mobile apre sei link con `aria-expanded=true`; Escape la chiude. Con J
 
 Nel campione controllato, il contrasto dei token principali contro il fondo è 16,44:1 per il testo light, 7,08:1 per il secondario light, 16,53:1 per il testo dark e 12,88:1 per il secondario dark. Con `prefers-reduced-motion: reduce`, le durate calcolate del flusso decorativo, delle card e delle sezioni sono risultate 0,00001 s. La microinterazione non porta informazioni e non copre le CTA. La navigazione da tastiera, il focus e la lettura con screen reader richiedono ancora una revisione manuale completa; questi controlli campionari non certificano WCAG 2.2 AA.
 
-Contact mantiene `method="POST"`, endpoint Formspree e link email localizzato; il test browser non ha inviato messaggi. La 404 localizzata mostra `noindex` e link a home/progetti. La risposta HTTP 404 effettiva va controllata sulla preview Cloudflare, poiché `python -m http.server` non riproduce le regole Pages.
+Contact mantiene `method="POST"`, endpoint Formspree e link email localizzato; il test browser non ha inviato messaggi. La 404 localizzata mostra `noindex` e link a home/progetti. Sulla [preview Cloudflare del branch](https://feature-portfolio-v3-experie.samuel-okotako.pages.dev/) un URL inesistente ha restituito **HTTP 404** con pagina `noindex`; l'accesso diretto al file `/en/404.html` restituisce invece 200, come normale file statico.
 
 ## Prestazioni prima/dopo
 
@@ -51,6 +51,7 @@ L'immagine autentica della dashboard aggiunge una richiesta e circa 18 kB al cam
 - 12 test Python e 37 test JavaScript passano, compresi contenuti editoriali, form e dieci casi di routing lingua.
 - `tools/test_build_modes.py`: modalità locale e preview noindex, simulazione produzione con canonical/hreflang/sitemap, controllo dei tre CV.
 - `tools/check_public_safety.py` e `tools/test_public_safety.py`: superati.
-- Scansione Gitleaks, CI e preview Cloudflare: da annotare dopo push del branch.
+- Gitleaks locale sul diff staged e sulla cronologia: nessun rilievo; CI GitHub: build/test e Gitleaks superati sul commit `9380290`.
+- Preview Cloudflare sul commit `9380290`: deployment riuscito. In una verifica HTTP di 15 percorsi, root e pagine IT/EN/FR/case study/contact/writing hanno risposto 200; asset CSS/JS e CV EN 200; URL inesistente e sitemap di preview 404. Le pagine servite hanno `noindex`, senza canonical fittizi, e gli header Pages riportano `X-Robots-Tag: noindex`. Il test HTTP non esegue JavaScript; il routing è stato provato separatamente in Chrome.
 
 Restano da misurare i Core Web Vitals di campo su traffico reale e da completare una revisione manuale screen reader. Il comportamento di Formspree non è stato testato con un messaggio reale in questa fase. Nessun contenuto è stato pubblicato su `main`.
