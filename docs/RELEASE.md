@@ -1,53 +1,34 @@
-# Rilascio del portfolio
+# Portfolio release
 
-La produzione Cloudflare Pages del portfolio usa `main` e il dominio `https://samuelokotako.com`. Questa procedura si applica alle modifiche successive: una pull request verificata precede ogni merge e il deployment è un passaggio separato. Controllare sempre la configurazione Pages e l’HTML effettivamente servito; il branch Git da solo non aggiorna le impostazioni Cloudflare.
+Cloudflare Pages serves `public/` from `main` at `https://samuelokotako.com`. Do not deploy the `editorial/` admin or `fashion-book/` as part of this site. Use a reviewed pull request; do not merge on a failed gate.
 
-## Verifiche prima della pull request
+## Build and verification
 
 ```sh
-python3 -B build_pages.py
-python3 -B check_site.py
+CF_PAGES=1 CF_PAGES_BRANCH=main SITE_URL=https://samuelokotako.com python3 -B build_pages.py
+CF_PAGES=1 CF_PAGES_BRANCH=main SITE_URL=https://samuelokotako.com python3 -B check_site.py
 python3 -B tools/test_build_modes.py
 python3 -B tools/check_public_safety.py
 python3 -B tools/test_public_safety.py
+python3 -B -m unittest discover -s tests -v
 node --test tests/*.test.cjs
 git diff --check
 ```
 
-Confermare che `git status --short` mostri solo i file voluti. Riesaminare a mano media, documenti e contenuti nuovi: la scansione automatica rileva solo alcuni formati privati, metadati incorporati e credenziali riconoscibili. Conservare report di sicurezza dettagliati fuori da Git. I file originali della fotocamera e le configurazioni locali non devono essere tracciati; `.gitignore` non protegge file già committati. I tre CV Data Engineer IT/EN/FR provenienti da `cv/final/website-ready/` sono gli unici PDF approvati nel registro e nell’output, sotto `/cv/`; verificare le lingue, i checksum e i link localizzati prima del merge. Non aggiungere altre varianti, sorgenti LaTeX o report QA. Bank Loan Approval Prediction resta in bozza finché dataset, metodologia, metriche e rischi non sono documentati.
+Confirm the generated `public/` diff and GitHub Actions checks, including Gitleaks. Review newly published media, repository links, rights and text manually. Only approved content belongs in `content/` registries. `SITE_URL` alone cannot enable indexing: `site_config.py` also requires the Pages `main` build variables. Preview and local output contain page-level `noindex`, no canonical/hreflang or sitemap, and a preview `X-Robots-Tag: noindex`. This does not protect private files from access.
 
-## CI e protezione di `main`
+## CV privacy gate
 
-Il workflow `.github/workflows/portfolio-quality.yml` si attiva su pull request verso `main`, senza deploy. I job sono `Build, tests and publication checks` e `Gitleaks history scan`. Il primo rigenera `public/` in modalità produzione autorizzata per `main` e richiede che corrisponda ai file committati. Il secondo controlla la cronologia Git; verificarne sempre l’esito nella pull request. La protezione di `main` richiede una pull request, entrambi i controlli aggiornati rispetto al branch e la risoluzione delle conversazioni; si applica anche agli amministratori e impedisce force push ed eliminazione del branch. Il numero di approvazioni obbligatorie è attualmente zero, perché il repository è gestito da una sola persona: questa configurazione non equivale a una revisione indipendente. Richiedere almeno una approvazione quando sarà disponibile un revisore autorizzato. Non configurare credenziali Cloudflare in questo workflow.
+The current branch publishes no CV. The three corrected IT/EN/FR PDFs and LaTeX drafts remain outside the repository until Samuel approves them. Before restoring CV links, check each one-page A4 PDF visually, extractable text (`pdftotext`), link targets (`pdfinfo -url`), the approved email, location, language levels and the absence of phone, home address and signature. Add only the three approved Data Engineer PDFs to `assets/cv/`, register their SHA-256 values in `content/documents.json` and regenerate. `check_public_safety.py` and `check_site.py` must pass. Do not copy private drafts to a preview. Older PDFs removed from this branch remain retrievable from Git history and may remain on the live deployment until a separately approved release; a history rewrite or cache purge needs a separate decision.
 
-## Modalità SEO
+## Preview and production HTTP checks
 
-| Modalità | Condizione | Output |
-| --- | --- | --- |
-| Locale | `CF_PAGES` assente | `noindex`, crawler autorizzati a leggere il meta tag, senza canonical/hreflang/sitemap |
-| Preview Pages | `CF_PAGES_BRANCH` diverso da `main` | Come locale; verificare anche `X-Robots-Tag: noindex` della preview |
-| Produzione autorizzata | `SITE_URL=https://samuelokotako.com`, `CF_PAGES=1`, `CF_PAGES_BRANCH=main` | Canonical, hreflang, sitemap e `Allow: /` |
+On the latest preview commit and again after an authorized production deployment, verify `/`, `/it/`, `/en/`, `/fr/`, a case study, Contact, an unknown localized URL, `robots.txt`, `sitemap.xml`, CSS, JavaScript and media. Unknown URLs must return HTTP 404. Preview must return `noindex` and must not serve private PDFs or editorial data. Production pages need self-canonical URLs, reciprocal IT/EN/FR hreflang, localized titles and descriptions, Open Graph images, JSON-LD matching visible content, and a sitemap containing only published routes. The neutral root is a language gateway; localized URLs must remain directly accessible.
 
-Cloudflare inietta `CF_PAGES` e `CF_PAGES_BRANCH` durante il build Pages. Il generatore approva esplicitamente `main` come unico branch indicizzabile; variabili legacy `PORTFOLIO_PRODUCTION_BRANCH` e `PORTFOLIO_INDEXING` non controllano più questa scelta. Un `SITE_URL` vuoto usa il dominio canonico noto; un URL temporaneo mantiene `noindex`. `SITE_URL` da solo non abilita l'indicizzazione. Le modalità sono testate in directory temporanee da `tools/test_build_modes.py`.
+The generated `_headers` supplies `nosniff`, a referrer policy, restricted browser permissions, clickjacking protection and HSTS for the exact host only. CSP begins as `Content-Security-Policy-Report-Only` with hashes for generated inline scripts; it allows the Formspree fetch and form action. Check actual response headers and browser console on the preview, including themes, search, dialog, embedded media and contact flow. Move CSP to enforcement only after a real browser check and review of any violations. Do not add `includeSubDomains` or preload without a separate domain audit.
 
-Le build locali e preview consentono la scansione in `robots.txt` affinché i crawler possano leggere il meta tag `noindex`. L'accesso ai file resta pubblico: non usare questa direttiva per proteggere contenuti riservati.
+Measure Lighthouse mobile under recorded conditions and compare LCP, CLS and Performance with the project targets; use field data at the 75th percentile for real LCP, INP and CLS. Automated accessibility scores do not replace keyboard, zoom, contrast and screen-reader checks. If Google Search Console or Bing Webmaster Tools are available to the owner, submit the production sitemap and inspect representative localized URLs there; do not claim indexing without their results or change DNS for verification without approval.
 
-La configurazione Pages attuale usa `python3 build_pages.py && python3 check_site.py` come build command e `public` come output directory. Le variabili automatiche `CF_PAGES` e `CF_PAGES_BRANCH` distinguono produzione e preview. Dopo ogni modifica alla configurazione, verificare nella dashboard che questi valori siano ancora corretti; controllare l'HTML **servito** sul dominio e su una preview.
+## Contact and rollback
 
-## Controlli sul dominio dopo un deployment autorizzato
-
-- `curl -I https://samuelokotako.com/it/` e pagine campione: 200, canonical autoreferenziale, IT/EN/FR reciproci, Open Graph e Twitter card con immagine raggiungibile.
-- `curl -I https://samuelokotako.com/robots.txt` e `sitemap.xml`: contenuti corretti e solo URL pubblicati. Sulla preview: header `X-Robots-Tag: noindex` e nessuna sitemap indicizzabile.
-- URL inesistenti alla radice e sotto `/it/`, `/en/`, `/fr/`: HTTP 404 reale, contenuto localizzato e `noindex`. Controllare anche asset CSS/JS/font. Non usare redirect catch-all o rewrite 200.
-- `https://www.samuelokotako.com/`: un redirect verso l'apice, senza loop, mantenendo il percorso. Verificare slash finali e URL senza slash.
-- Test reale Formspree con un solo messaggio non sensibile, dopo autorizzazione, verificando la dashboard e la casella di destinazione. I test locali non provano la consegna.
-- Lighthouse e Core Web Vitals sul dominio finale; misurare INP con dati di interazione adatti, non dedurlo da un test senza traffico reale.
-- Controllare pagina, temi, lingua, menu, filtri, contrasto, tastiera, zoom 200% e 320–1440 px su dispositivi e browser reali.
-
-Dopo il rilascio, documentare commit, pull request, merge, branch di produzione Pages e verifiche HTTP nel rapporto finale. Non segnare un controllo come superato senza una prova sul dominio.
-
-## Modulo di contatto: verifica reale
-
-L'endpoint HTML e Fetch è `https://formspree.io/f/xgaappab`; entrambi usano POST. Il controller invia `FormData` con `Accept: application/json`, mantiene la validazione HTML5, disabilita il pulsante durante l'invio e mostra il successo solo dopo una risposta HTTP positiva non reindirizzata. `_gotcha` è l'honeypot. Il sito non memorizza il messaggio nel browser né lo invia ad analytics.
-
-Un test locale conferma la logica del form, non il recapito. Per una verifica reale, aprire `/it/contact/`, `/en/contact/` o `/fr/contact/` dal dominio o da un server locale e inviare **un solo** messaggio di prova non sensibile. Nelle DevTools, conservare il log di rete e annotare metodo, endpoint, stato HTTP, redirect ed eventuali errori Console, senza copiare il messaggio. Nel dashboard Formspree verificare che l'endpoint appartenga all'account corretto, la destinazione sia confermata, le impostazioni di restrizione dominio e antispam siano coerenti con il sito, e che il messaggio appaia. Controllare anche la casella di destinazione prima di dichiarare la consegna email. In caso di errore di rete o CORS, controllare il dashboard prima di ripetere l'invio: il browser potrebbe non poter leggere una risposta a un POST già accettato. Il link `mailto:` richiede un client di posta configurato sul dispositivo.
+The contact form submits POST `FormData` to `https://formspree.io/f/xgaappab`, with `Accept: application/json`, validation, honeypot and an email link. A single nonsensitive real test must confirm the HTTP response, Formspree dashboard and destination inbox before claiming delivery. Do not log message contents. If the release fails, revert the release commit through a pull request and redeploy the last verified `main` revision; recheck SEO, headers and 404 on the served domain. Do not change DNS as a rollback shortcut.

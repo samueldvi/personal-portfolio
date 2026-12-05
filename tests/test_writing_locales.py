@@ -85,7 +85,11 @@ class WritingLocaleTests(unittest.TestCase):
                 self.assertNotIn(f'href="/{other}/writing/"', other_home)
             feed = ET.parse(public / 'en/writing/feed.xml')
             self.assertEqual(len(feed.findall('.//item')), 1)
-            self.assertEqual(len(ET.parse(public / 'it/writing/feed.xml').findall('.//item')), 0)
+            self.assertFalse((public / 'it/writing/feed.xml').exists())
+            self.assertFalse((public / 'fr/writing/feed.xml').exists())
+            sitemap = (public / 'sitemap.xml').read_text()
+            self.assertNotIn('/it/writing/', sitemap)
+            self.assertNotIn('/fr/writing/', sitemap)
             article['image'] = {'src': '/assets/unapproved.jpg', 'width': 800, 'height': 600, 'alt': {'en': 'Unapproved image'}}
             (root / 'content' / 'articles.json').write_text(json.dumps([article]))
             rejected = subprocess.run(['python3', '-B', 'build_pages.py'], cwd=root, env=env, capture_output=True, text=True)

@@ -32,12 +32,18 @@ def run_mode(name, settings, indexable):
         robots = (site / 'public/robots.txt').read_text(encoding='utf-8')
         sitemap = site / 'public/sitemap.xml'
         feed = site / 'public/en/writing/feed.xml'
+        has_en_articles = any(item.get('status') == 'published' and 'en' in item.get('languages', [])
+                              for item in json.loads((site / 'content/articles.json').read_text(encoding='utf-8')))
         if indexable:
             assert f'<link rel="canonical" href="{ORIGIN}/en/">' in home
             assert f'<link rel="alternate" hreflang="x-default" href="{ORIGIN}/">' in home
             assert '<meta name="robots" content="noindex' not in home
             assert sitemap.is_file() and 'Allow: /' in robots
-            assert feed.is_file() and 'type="application/rss+xml"' in writing
+            assert feed.is_file() == has_en_articles
+            assert ('type="application/rss+xml"' in writing) == has_en_articles
+            if not has_en_articles:
+                assert '<meta name="robots" content="noindex' in writing
+                assert f'{ORIGIN}/en/writing/' not in sitemap.read_text(encoding='utf-8')
         else:
             assert '<meta name="robots" content="noindex' in home
             assert '<link rel="canonical"' not in home
@@ -114,7 +120,7 @@ def run_cv_fixture():
         assert result.returncode != 0 and 'Public CV requires one approved IT, EN and FR PDF' in result.stderr, 'Partial CV set was accepted'
         for item in documents:
             item['status'] = 'draft'
-        (site / '_redirects').unlink()  # No migrated destination exists in the no-CV fixture.
+        (site / '_redirects').unlink(missing_ok=True)  # No migrated destination exists in the no-CV fixture.
         register.write_text(json.dumps(documents), encoding='utf-8')
         result = subprocess.run(('python3', '-B', 'build_pages.py'), cwd=site, env=env, capture_output=True, text=True)
         assert result.returncode == 0, result.stderr

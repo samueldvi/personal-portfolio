@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.parse import quote
 import hashlib
+import base64
 import json
 import re
 import shutil
@@ -329,9 +330,16 @@ def early_theme():
     return '''<script>try{const choice=localStorage.getItem('portfolio-theme');if(choice==='light'||choice==='dark')document.documentElement.dataset.theme=choice}catch(_){}</script>'''
 
 
+def structured_person():
+    return {'@type': 'Person', '@id': absolute('/#samuel-okotako'),
+            'name': 'Samuel Okotako', 'url': absolute('/en/about/'),
+            'image': absolute('/assets/portrait/samuel-okotako.jpg'),
+            'sameAs': [GITHUB_URL, LINKEDIN_URL]}
+
+
 def seo_head(lang, route, title, description, slug_value=None, noindex=False, image=None, article=None):
     tags = [f'<meta name="description" content="{h(description)}">', '<meta name="color-scheme" content="light dark">']
-    if ORIGIN and lang and route == 'writing':
+    if ORIGIN and lang and route == 'writing' and not noindex and any(lang in item['languages'] for item in ARTICLES):
         tags.append(f'<link rel="alternate" type="application/rss+xml" title="Samuel Okotako — Writing" href="{h(absolute(path(lang,"writing")+"feed.xml"))}">')
     if noindex or not ORIGIN:
         tags.append('<meta name="robots" content="noindex, nofollow">')
@@ -368,12 +376,41 @@ def seo_head(lang, route, title, description, slug_value=None, noindex=False, im
         ))
         if share_image == SOCIAL_IMAGE:
             tags.extend(('<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">'))
-    if ORIGIN and route == 'home' and lang and not noindex:
-        data = {'@context':'https://schema.org','@type':'Person','name':'Samuel Okotako','url':absolute(path(lang)),'description':CONTENT[lang]['hero_role']}
-        tags.append(f'<script type="application/ld+json">{json_for_html_script(data)}</script>')
-    if ORIGIN and article and not noindex:
-        data = {'@context':'https://schema.org','@type':'Article','headline':article['translations'][lang]['title'],'datePublished':article_date(article,lang),'description':article['translations'][lang]['description'],'inLanguage':lang,'mainEntityOfPage':absolute(path(lang, 'writing', article['slug'])),'author':{'@type':'Person','name':article.get('author','Samuel Okotako')}}
-        tags.append(f'<script type="application/ld+json">{json_for_html_script(data)}</script>')
+    if ORIGIN and lang and not noindex:
+        graph = []
+        if route == 'home':
+            graph = [structured_person(), {'@type': 'WebSite', '@id': absolute('/#website'),
+                     'name': 'Samuel Okotako', 'url': absolute('/'),
+                     'inLanguage': list(LANGS), 'about': {'@id': absolute('/#samuel-okotako')}}]
+        elif route == 'about':
+            graph = [structured_person(), {'@type': 'ProfilePage', '@id': absolute(path(lang, route) + '#profile'),
+                     'url': absolute(path(lang, route)), 'inLanguage': lang,
+                     'mainEntity': {'@id': absolute('/#samuel-okotako')}}]
+        elif slug_value and route in ('projects', 'writing'):
+            page_url = absolute(path(lang, route, slug_value))
+            if route == 'projects':
+                project = next(item for item in PROJECT_DETAILS if item['id'] == slug_value)
+                leaf_title = project['translations'][lang]['name']
+                parent_title = CONTENT[lang]['nav'][2]
+            else:
+                leaf_title = article['translations'][lang]['title']
+                parent_title = EXTRA[lang]['writing_nav']
+            graph.append({'@type': 'BreadcrumbList', 'itemListElement': [
+                {'@type': 'ListItem', 'position': 1, 'name': CONTENT[lang]['nav'][0], 'item': absolute(path(lang))},
+                {'@type': 'ListItem', 'position': 2, 'name': parent_title, 'item': absolute(path(lang, route))},
+                {'@type': 'ListItem', 'position': 3, 'name': leaf_title, 'item': page_url}]})
+        if article:
+            entry = {'@type': 'Article', 'headline': article['translations'][lang]['title'],
+                     'datePublished': article_date(article, lang),
+                     'description': article['translations'][lang]['description'],
+                     'inLanguage': lang, 'mainEntityOfPage': absolute(path(lang, 'writing', article['slug'])),
+                     'author': {'@id': absolute('/#samuel-okotako')}}
+            if image:
+                entry['image'] = absolute(image)
+            graph.extend((structured_person(), entry))
+        if graph:
+            data = {'@context': 'https://schema.org', '@graph': graph}
+            tags.append(f'<script type="application/ld+json">{json_for_html_script(data)}</script>')
     return '\n  '.join(tags)
 
 
@@ -450,7 +487,7 @@ def search_index(lang):
     return entries
 
 
-def shell(lang, route, body, title, description, *, not_found=False, slug_value=None, image=None, article=None, root=False):
+def shell(lang, route, body, title, description, *, not_found=False, seo_noindex=False, slug_value=None, image=None, article=None, root=False):
     c = CONTENT[lang]
     depth = 0 if root else 1 if route == 'home' or not_found else 2 if not slug_value else 3
     asset_prefix = '../' * depth
@@ -478,7 +515,7 @@ def shell(lang, route, body, title, description, *, not_found=False, slug_value=
     return f'''<!doctype html>
 <html lang="{lang}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{h(title)}</title>
-  {seo_head(lang, route, title, description, slug_value, noindex=not_found, image=image, article=article)}
+  {seo_head(lang, route, title, description, slug_value, noindex=not_found or seo_noindex, image=image, article=article)}
   {early_theme()}
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/newsreader-latin-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -766,7 +803,7 @@ def writing(lang):
     body=f'<section class="section inner-page listing-page"><div class="container"><p class="eyebrow">{h(c["writing_nav"])}</p><h1>{h(c["writing_title"])}</h1><p class="page-lead">{h(c["writing_intro"])}</p>{search}{listing}</div></section>'
     if localized:
         body+=f'<script src="/writing-search.js" defer data-no-results="{h(c["writing_no_results"])}" data-results="{h(c["writing_results"])}"></script>'
-    return shell(lang,'writing',body,f'{c["writing_title"]} | Samuel Okotako',c['writing_intro'])
+    return shell(lang,'writing',body,f'{c["writing_title"]} | Samuel Okotako',c['writing_intro'],seo_noindex=not localized)
 
 
 def article_page(lang, item):
@@ -805,7 +842,7 @@ def gallery(lang):
         elif item['kind']=='video':
             visual=f'<video controls preload="none" poster="{h(media["poster"])}" width="{int(media["width"])}" height="{int(media["height"])}" aria-label="{h(p["alt"])}"><source src="{h(media["src"])}"></video>'
         else:
-            visual=f'<div class="embed-shell" style="aspect-ratio:{int(media["width"])} / {int(media["height"])}"><img src="{h(media["poster"])}" width="{int(media["width"])}" height="{int(media["height"])}" alt="" loading="lazy"><button type="button" data-embed-url="{h(media["url"])}" data-embed-title="{h(p["alt"])}">▶ {h(p["title"])}</button><noscript><a href="{h(media["url"])}">{h(p["title"])}</a></noscript></div>'
+            visual=f'<div class="embed-shell"><img src="{h(media["poster"])}" width="{int(media["width"])}" height="{int(media["height"])}" alt="" loading="lazy"><button type="button" data-embed-url="{h(media["url"])}" data-embed-title="{h(p["alt"])}" data-embed-width="{int(media["width"])}" data-embed-height="{int(media["height"])}">▶ {h(p["title"])}</button><noscript><a href="{h(media["url"])}">{h(p["title"])}</a></noscript></div>'
         cards.append(f'<figure class="gallery-card">{visual}<figcaption><h2>{h(p["title"])}</h2><p>{h(p["description"])}</p><small>© {h(item["author"])}</small></figcaption></figure>')
     body=f'<section class="section inner-page gallery-page"><div class="container"><p class="eyebrow">{h(c["gallery_nav"])}</p><h1>{h(c["gallery_title"])}</h1><p class="page-lead">{h(c["gallery_intro"])}</p><div class="gallery-grid">{"".join(cards)}</div></div></section>'
     return shell(lang,'gallery',body,f'{c["gallery_title"]} | Samuel Okotako',c['gallery_intro'])
@@ -918,10 +955,45 @@ def save(local_path, markup):
     target.write_text(markup,encoding='utf-8')
 
 
+def write_security_headers():
+    """Cloudflare Pages static response headers; CSP is intentionally report-only."""
+    inline_scripts = set()
+    for file in OUTPUT.rglob('*.html'):
+        markup = file.read_text(encoding='utf-8')
+        if re.search(r'\sstyle=', markup, flags=re.I):
+            raise ValueError(f'Inline style needs CSP review: {file.relative_to(OUTPUT)}')
+        for body in re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', markup, flags=re.S | re.I):
+            if not body.strip():
+                continue
+            digest = base64.b64encode(hashlib.sha256(body.encode('utf-8')).digest()).decode('ascii')
+            inline_scripts.add(f"'sha256-{digest}'")
+    frame_hosts = sorted({f'{urlsplit(item["media"]["url"]).scheme}://{urlsplit(item["media"]["url"]).netloc}'
+                          for item in GALLERIES if item['kind'] == 'embed'})
+    directives = ["default-src 'self'", "base-uri 'none'", "object-src 'none'",
+                  "script-src 'self' " + ' '.join(sorted(inline_scripts)),
+                  "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
+                  "connect-src 'self' https://formspree.io", "media-src 'self'",
+                  "frame-src " + (' '.join(frame_hosts) if frame_hosts else "'none'"),
+                  "form-action 'self' https://formspree.io", "frame-ancestors 'none'"]
+    csp = '; '.join(directives)
+    if len('  Content-Security-Policy-Report-Only: ' + csp) > 2000:
+        raise ValueError('CSP header exceeds the Cloudflare Pages line limit')
+    lines = ['/*', '  X-Content-Type-Options: nosniff',
+             '  Referrer-Policy: strict-origin-when-cross-origin',
+             '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
+             '  X-Frame-Options: DENY',
+             '  Strict-Transport-Security: max-age=31536000',
+             f'  Content-Security-Policy-Report-Only: {csp}']
+    if not INDEXING_ENABLED:
+        lines.append('  X-Robots-Tag: noindex')
+    save(Path('_headers'), '\n'.join(lines) + '\n')
+
+
 def sitemap_paths():
     paths=['/']
     for lang in LANGS:
-        paths += [path(lang,route) for route in routes()]
+        paths += [path(lang,route) for route in routes()
+                  if route != 'writing' or any(lang in item['languages'] for item in ARTICLES)]
         paths += [path(lang,'writing',item['slug']) for item in ARTICLES if lang in item['languages']]
         paths += [path(lang,'projects',item['id']) for item in PROJECT_DETAILS]
     paths += [item['file'] for item in DOCUMENTS]
@@ -1012,13 +1084,15 @@ def main():
     save(Path('404.html'),root_404())
     if ORIGIN:
         for lang in LANGS:
-            save(Path(lang)/'writing'/'feed.xml', writing_feed(lang))
+            if any(lang in item['languages'] for item in ARTICLES):
+                save(Path(lang)/'writing'/'feed.xml', writing_feed(lang))
         urls=''.join(f'<url><loc>{h(absolute(item))}</loc></url>' for item in sitemap_paths())
         save(Path('sitemap.xml'),f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
         save(Path('robots.txt'),f'User-agent: *\nAllow: /\nSitemap: {absolute("/sitemap.xml")}\n')
     else:
         # Crawlers must be able to read the page-level noindex directive.
         save(Path('robots.txt'),'User-agent: *\nAllow: /\n')
+    write_security_headers()
     print(f'Generated {len(routes())*3+5+len(ARTICLES)*3+len(PROJECT_DETAILS)*3} HTML files; {len(PROJECTS)} projects; {len(ARTICLES)} articles; {len(GALLERIES)} gallery items; {len(MOMENTS)} moments; {len(INITIATIVES)} initiatives.')
     if not INDEXING_ENABLED:
         print('Indexing disabled: noindex; canonical, hreflang and sitemap deferred.')

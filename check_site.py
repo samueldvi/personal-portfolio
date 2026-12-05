@@ -4,6 +4,8 @@ from html.parser import HTMLParser
 from html import escape
 import hashlib
 import json
+import base64
+import re
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 import sys
@@ -93,6 +95,14 @@ def resolve(source, link):
 
 def check():
     assert PUBLIC.is_dir(), 'Run python3 build_pages.py first'
+    headers = (PUBLIC / '_headers').read_text(encoding='utf-8')
+    assert headers.startswith('/*\n') and 'X-Content-Type-Options: nosniff' in headers
+    assert 'X-Frame-Options: DENY' in headers and 'frame-ancestors \'none\'' in headers
+    assert 'Content-Security-Policy-Report-Only:' in headers and 'Content-Security-Policy:' not in headers
+    assert 'connect-src \'self\' https://formspree.io' in headers and 'form-action \'self\' https://formspree.io' in headers
+    assert 'unsafe-inline' not in headers and 'includeSubDomains' not in headers and 'preload' not in headers
+    assert ('X-Robots-Tag: noindex' in headers) == (not INDEXING_ENABLED), 'Preview header index state'
+    assert all(len(line) <= 2000 for line in headers.splitlines()), 'Cloudflare header line exceeds limit'
     expected = [PUBLIC / 'index.html', PUBLIC / '404.html']
     expected += [PUBLIC / lang / '404.html' for lang in LANGS]
     expected += [PUBLIC / lang / route / 'index.html' for lang in LANGS for route in ROUTES]
@@ -104,6 +114,32 @@ def check():
     for file in PUBLIC.rglob('*.html'):
         markup = file.read_text(encoding='utf-8')
         assert 'Big Data NoSQL' not in markup and 'Databricks Community Edition' not in markup, f'Internal Databricks wording published: {file.relative_to(PUBLIC)}'
+        assert not re.search(r'\sstyle=', markup, flags=re.I), f'Inline style needs CSP review: {file.relative_to(PUBLIC)}'
+        for body in re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', markup, flags=re.S | re.I):
+            if not body.strip():
+                continue
+            digest = base64.b64encode(hashlib.sha256(body.encode('utf-8')).digest()).decode('ascii')
+            assert f"'sha256-{digest}'" in headers, f'CSP hash missing: {file.relative_to(PUBLIC)}'
+        payloads = re.findall(r'<script type="application/ld\+json">(.*?)</script>', markup, flags=re.S)
+        relative = file.relative_to(PUBLIC).parts
+        structured_page = (INDEXING_ENABLED and len(relative) >= 2 and relative[0] in LANGS
+                           and relative[-1] == 'index.html'
+                           and (len(relative) == 2 or (len(relative) == 3 and relative[1] == 'about')
+                                or (len(relative) == 4 and relative[1] in ('projects', 'writing'))))
+        assert bool(payloads) == bool(structured_page), f'Unexpected or missing structured data: {relative}'
+        for payload in payloads:
+            data = json.loads(payload)
+            assert data.get('@context') == 'https://schema.org' and isinstance(data.get('@graph'), list), f'Invalid JSON-LD: {file.relative_to(PUBLIC)}'
+            types = {entry.get('@type') for entry in data['@graph']}
+            assert 'JobPosting' not in types, f'Unexpected job posting: {file.relative_to(PUBLIC)}'
+            if INDEXING_ENABLED and len(relative) == 2 and relative[1] == 'index.html':
+                assert {'Person', 'WebSite'} <= types, f'Home structured data missing: {relative}'
+            if INDEXING_ENABLED and len(relative) == 3 and relative[1] == 'about':
+                assert {'Person', 'ProfilePage'} <= types, f'About structured data missing: {relative}'
+            if INDEXING_ENABLED and len(relative) == 4 and relative[1] in ('projects', 'writing'):
+                assert 'BreadcrumbList' in types, f'Breadcrumb structured data missing: {relative}'
+                if relative[1] == 'writing':
+                    assert 'Article' in types, f'Article structured data missing: {relative}'
     for lang in LANGS:
         home = (PUBLIC / lang / 'index.html').read_text(encoding='utf-8')
         assert all(f'class="{section}' in home for section in ('home-hero', 'home-featured', 'home-path', 'home-contact')), f'Incomplete homepage: {lang}'
@@ -167,7 +203,7 @@ def check():
     expected_pdfs = {item['file'].lstrip('/') for item in DOCUMENTS if item['file'].lower().endswith('.pdf')}
     public_pdfs = {str(file.relative_to(PUBLIC)) for file in PUBLIC.rglob('*.pdf')}
     assert public_pdfs == expected_pdfs, f'Unexpected or missing public PDF: {public_pdfs ^ expected_pdfs}'
-    assert len(public_pdfs) == 3 and all(path.startswith('cv/') for path in public_pdfs), 'Only the three localized Data Engineer CVs may be public'
+    assert not public_pdfs or (len(public_pdfs) == 3 and all(path.startswith('cv/') for path in public_pdfs)), 'Only a complete set of three approved Data Engineer CVs may be public'
     for item in DOCUMENTS:
         if item.get('kind') == 'cv':
             public_file = PUBLIC / item['file'].lstrip('/')
@@ -239,6 +275,9 @@ def check():
             local = '/' + str(file.relative_to(PUBLIC).parent).replace('\\', '/') + '/'
             if file.parent == PUBLIC:
                 local = '/'
+            if local.endswith('/writing/') and not any(local.startswith(f'/{lang}/') and lang in item['languages'] for lang in LANGS for item in ARTICLES):
+                assert any('noindex' in value for value in page.robots) and not page.canonicals and not page.alternates, f'Empty Writing archive is indexable: {file}'
+                continue
             assert page.canonicals == [origin + local], f'Canonical: {file}'
             alternates = dict(page.alternates)
             article = next((item for item in ARTICLES if f'/writing/{item["slug"]}/' in local), None)
@@ -260,6 +299,7 @@ def check():
         for lang in LANGS:
             archive = PUBLIC / lang / 'writing' / 'index.html'
             assert archive.is_file() and 'writing-search.js' not in archive.read_text(encoding='utf-8'), 'Empty writing archive must remain usable without empty search controls'
+            assert not (PUBLIC / lang / 'writing' / 'feed.xml').exists(), 'Empty Writing feed must not be published'
     if not GALLERIES:
         assert not any((PUBLIC / lang / 'gallery').exists() for lang in LANGS), 'Empty gallery page was published'
     if not MOMENTS:

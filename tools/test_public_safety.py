@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess
-from check_public_safety import RAW_ORIGINAL, embedded_image_metadata
+from check_public_safety import RAW_ORIGINAL, embedded_image_metadata, inspect_cv_text
 
 
 def check():
@@ -22,6 +22,12 @@ def check():
             assert actual == expected, f'{name}: expected metadata category {expected}, got {actual}'
     assert RAW_ORIGINAL.fullmatch('IMG_5750.JPG')
     assert not RAW_ORIGINAL.fullmatch('approved-portrait.jpg')
+    sample_links = 'mailto:samuel.okotako.work@gmail.com https://samuelokotako.com/en/ https://github.com/samueldvi'
+    sample_body = 'samuel.okotako.work@gmail.com LANGUAGES English Native Italian C1 French B1 ITS 110/110'
+    assert inspect_cv_text(sample_body, sample_links, 'en') == []
+    assert any('phone' in issue for issue in inspect_cv_text(sample_body + ' +39 351 000 0000', sample_links, 'en'))
+    assert any('email' in issue for issue in inspect_cv_text(sample_body + ' another@example.org', sample_links, 'en'))
+    assert any('link' in issue for issue in inspect_cv_text(sample_body, sample_links + ' https://unreviewed.example/', 'en'))
     repository = Path(__file__).resolve().parents[1]
     assert subprocess.run(['git', 'check-ignore', '-q', '--', 'editorial/.env.local'],
                           cwd=repository, check=False).returncode == 0
