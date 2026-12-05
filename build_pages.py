@@ -161,7 +161,10 @@ def validate():
                 if not all(case.get(key) for key in ('diagram_title', 'diagram_note', 'diagram_steps', 'checks')) or len(case['diagram_steps']) != len(PROJECT_VISUALS[item['id']]['steps']):
                     raise ValueError(f'Incomplete localized architecture diagram for {item["id"]}')
             content = item['translations'][lang]
-            for key in ('name','type','teaser','context','problem','approach','outcome','tech'):
+            required = ('name', 'type', 'teaser', 'context', 'problem', 'approach', 'outcome', 'tech')
+            if item.get('detail') == 'published':
+                required += ('home_role',)
+            for key in required:
                 if not content.get(key):
                     raise ValueError(f'Missing {lang} {key} for project {item["id"]}')
     if len({item['slug'] for item in ARTICLES}) != len(ARTICLES):
@@ -321,7 +324,7 @@ def absolute(local_path):
 
 
 def early_theme():
-    return '''<script>document.documentElement.classList.add('js');try{const choice=localStorage.getItem('portfolio-theme');if(choice==='light'||choice==='dark')document.documentElement.dataset.theme=choice}catch(_){}</script>'''
+    return '''<script>try{const choice=localStorage.getItem('portfolio-theme');if(choice==='light'||choice==='dark')document.documentElement.dataset.theme=choice}catch(_){}</script>'''
 
 
 def seo_head(lang, route, title, description, slug_value=None, noindex=False, image=None, article=None):
@@ -446,39 +449,67 @@ def portrait_figure(lang, location):
 
 def home(lang):
     c = CONTENT[lang]
+    extra = EXTRA[lang]
     cv_documents = {item.get('language'): item for item in DOCUMENTS if item.get('kind') == 'cv'}
     cv_link = ''
     if set(LANGS) <= cv_documents.keys():
         cv = cv_documents[lang]
-        cv_link = f'<a class="home-contact__cv" href="{h(cv["file"])}" type="application/pdf" download>{h(c["cv_download"])} <span aria-hidden="true">↓</span></a>'
+        cv_link = f'<a class="home-hero__cv" href="{h(cv["file"])}" type="application/pdf" download>{h(c["cv_download"])} <span aria-hidden="true">↓</span></a>'
+
     featured = []
-    for item in PROJECTS[:3]:
+    for index, item in enumerate(PROJECT_DETAILS[:3], 1):
         p = item['translations'][lang]
-        project_id = item['id']
-        href = path(lang, 'projects', project_id) if item.get('detail') == 'published' else path(lang, 'projects') + '#project-' + project_id
-        visual = home_visual(HOME_MEDIA['projects'].get(project_id), lang, project_id, '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw')
-        featured.append(f'''<a class="home-project" href="{href}"><div class="home-project__visual">{visual}</div><div class="home-project__body"><div class="home-project__meta"><span>{h(item['number'])} / {len(PROJECTS):02d}</span><span>{h(p['type'])}</span></div><h3>{h(p['name'])}</h3><p>{h(p['teaser'])}</p><div class="home-project__foot"><span>{h(p['tech'])}</span><span class="home-project__arrow" aria-hidden="true">↗</span></div></div></a>''')
-    skills = []
-    for number, title, text, category in c['focus']:
-        cases = [item for item in PROJECT_DETAILS if item['category'] == category]
-        if cases:
-            links = ''.join(f'<li><a href="{path(lang, "projects", item["id"])}">{h(item["translations"][lang]["name"])} <span aria-hidden="true">↗</span></a></li>' for item in cases)
-            evidence = f'<div class="home-skill__evidence"><span>{h(c["home_case_label"])}</span><ul class="home-skill__links">{links}</ul></div>'
-        else:
-            evidence = ''
-        skills.append(f'<li><span class="home-skill__number">{h(number)}</span><div><h3>{h(title)}</h3><p>{h(text)}</p>{evidence}</div></li>')
+        href = path(lang, 'projects', item['id'])
+        project_media = HOME_MEDIA['projects'].get(item['id'])
+        if project_media is None and PROJECT_VISUALS[item['id']]['kind'] == 'screenshot':
+            project_media = PROJECT_VISUALS[item['id']]['media']
+        visual = home_visual(project_media, lang, item['id'], '(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw')
+        featured.append(f'''<article class="home-project">
+<div class="home-project__visual">{visual}</div>
+<div class="home-project__body">
+  <div class="home-project__meta"><span>{index:02d} / {min(3, len(PROJECT_DETAILS)):02d}</span><span>{h(p['type'])}</span></div>
+  <h3>{h(p['name'])}</h3>
+  <dl class="home-project__facts">
+    <div><dt>{h(c['field_problem'])}</dt><dd>{h(p['problem'])}</dd></div>
+    <div><dt>{h(c['home_role_label'])}</dt><dd>{h(p['home_role'])}</dd></div>
+    <div><dt>{h(c['field_outcome'])}</dt><dd>{h(p['outcome'])}</dd></div>
+  </dl>
+  <div class="home-project__foot"><span class="home-project__stack">{h(p['tech'])}</span><a class="home-project__link" href="{href}">{h(c['selected_action'])}<span class="visually-hidden">: {h(p['name'])}</span><span aria-hidden="true">↗</span></a></div>
+</div></article>''')
+
     portrait = portrait_figure(lang, 'home-hero')
-    creative = ''
-    if HOME_MEDIA['creative']:
-        media = HOME_MEDIA['creative']
-        image = home_visual(media, lang, 'creative', '(max-width: 700px) 100vw, 45vw')
-        creative = f'''<section class="home-creative home-section section" aria-labelledby="home-creative-title"><div class="container home-creative__layout"><div class="home-creative__copy"><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['home_creative_label'])}</p><h2 id="home-creative-title">{h(c['home_creative_title'])}</h2><p>{h(c['home_creative_intro'])}</p></div><figure class="home-creative__figure">{image}<figcaption><span>{h(media['caption'][lang])}</span><small>{h(c['photo_credit'])}</small></figcaption></figure></div></section>'''
-    body = f'''<section class="home-hero home-section" aria-labelledby="hero-title"><div class="container home-hero__layout"><div class="home-hero__copy"><p class="home-hero__name">Samuel Okotako</p><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['hero_kicker'])}</p><h1 id="hero-title"><span>{h(c['hero_title'])}</span> <span class="home-hero__promise">{h(c['hero_title_follow'])}</span></h1><p class="home-hero__value">{h(c['hero_value'])}</p><p class="home-hero__intro">{h(c['hero_intro'])}</p><div class="hero-actions"><a class="button button--solid" href="{path(lang,'projects')}">{h(c['hero_cta'])}<span aria-hidden="true">↗</span></a><a class="button button--outline" href="{path(lang,'contact')}">{h(c['hero_contact'])}</a></div></div>{portrait}</div></section>
-<section class="home-featured home-section section" aria-labelledby="home-featured-title"><div class="container"><div class="home-section-head"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['selected_label'])}</p><h2 id="home-featured-title">{h(c['selected_title'])}</h2></div><div class="home-section-head__aside"><p>{h(c['selected_intro'])}</p><a class="text-link" href="{path(lang,'projects')}">{h(c['home_all_projects'])}<span aria-hidden="true">↗</span></a></div></div><div class="home-projects">{''.join(featured)}</div></div></section>
-<section class="home-scope home-section section" aria-labelledby="home-scope-title"><div class="container home-scope__layout"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['focus_label'])}</p><h2 id="home-scope-title">{h(c['home_skills_title'])}</h2></div><ol class="home-skills">{''.join(skills)}</ol></div></section>
-<section class="home-path home-section section" aria-labelledby="home-path-title"><div class="container"><div class="home-section-head"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['home_path_label'])}</p><h2 id="home-path-title">{h(c['home_path_title'])}</h2></div></div><div class="home-path__grid"><article class="home-path__card home-path__card--lead"><span class="home-path__index">01 / {h(c['experience_label'])}</span><h3>Spindox</h3><p>{h(c['home_experience_intro'])}</p><a class="text-link" href="{path(lang,'experience')}">{h(c['home_experience_link'])}<span aria-hidden="true">↗</span></a></article><article class="home-path__card"><span class="home-path__index">02 / {h(c['education_label'])}</span><h3>ITS Steve Jobs Academy</h3><p>{h(c['home_education_intro'])}</p><a class="text-link" href="{path(lang,'experience')}#education">{h(c['home_education_link'])}<span aria-hidden="true">↗</span></a></article><article class="home-path__card"><span class="home-path__index">03 / {h(c['education_label'])}</span><h3>{h(c['unict_name'])}</h3><p>{h(c['home_unict_intro'])}</p><a class="text-link" href="{path(lang,'experience')}#education">{h(c['home_education_link'])}<span aria-hidden="true">↗</span></a></article><article class="home-path__card"><span class="home-path__index">04 / {h(c['education_label'])}</span><h3>I.T. Archimede</h3><p>{h(c['home_archimede_intro'])}</p><a class="text-link" href="{path(lang,'projects')}#project-radar">{h(c['archimede_link'])}<span aria-hidden="true">↗</span></a></article></div></div></section>
-{creative}
-<section class="home-contact home-section section" aria-labelledby="home-contact-title"><div class="container home-contact__layout"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['contact_label'])}</p><h2 id="home-contact-title">{h(c['home_contact_title'])}</h2><p>{h(c['home_contact_intro'])}</p></div><div class="home-contact__actions"><a class="button button--light" href="{path(lang,'contact')}#contactForm">{h(c['hero_contact'])}<span aria-hidden="true">↗</span></a>{cv_link}<a class="home-contact__email" href="mailto:{h(CONTACT_EMAIL)}">{h(CONTACT_EMAIL)}</a></div></div></section>'''
+    body = f'''<section class="home-hero home-section" aria-labelledby="hero-title">
+<div class="container home-hero__layout">
+  <div class="home-hero__copy">
+    <p class="home-hero__name">Samuel Okotako <span>{h(c['hero_role'])}</span></p>
+    <p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['hero_kicker'])}</p>
+    <h1 id="hero-title"><span>{h(c['hero_title'])}</span> <span class="home-hero__promise">{h(c['hero_title_follow'])}</span></h1>
+    <p class="home-hero__value">{h(c['hero_value'])}</p>
+    <p class="home-hero__intro">{h(c['hero_intro'])}</p>
+    <div class="hero-actions"><a class="button button--solid" href="{path(lang,'projects')}">{h(c['hero_cta'])}<span aria-hidden="true">↗</span></a><a class="button button--outline" href="{path(lang,'contact')}">{h(c['hero_contact'])}</a>{cv_link}</div>
+  </div>
+  <div class="home-hero__visual">{portrait}<div class="home-hero__flow" aria-hidden="true"><span></span><i></i><span></span><i></i><span></span></div></div>
+</div></section>
+<section class="home-featured home-section section" aria-labelledby="home-featured-title"><div class="container">
+  <div class="home-section-head"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['selected_label'])}</p><h2 id="home-featured-title">{h(c['selected_title'])}</h2></div><div class="home-section-head__aside"><p>{h(c['selected_intro'])}</p><a class="text-link" href="{path(lang,'projects')}">{h(c['home_all_projects'])}<span aria-hidden="true">↗</span></a></div></div>
+  <div class="home-projects">{''.join(featured)}</div>
+</div></section>
+<section class="home-path home-section section" aria-labelledby="home-path-title"><div class="container">
+  <div class="home-section-head"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['home_path_label'])}</p><h2 id="home-path-title">{h(c['home_path_title'])}</h2></div><a class="text-link" href="{path(lang,'experience')}">{h(c['home_experience_link'])}<span aria-hidden="true">↗</span></a></div>
+  <div class="home-path__grid">
+    <article class="home-path__card home-path__card--lead"><span class="home-path__index">01 / {h(c['experience_label'])}</span><h3>Spindox</h3><p>{h(c['home_experience_intro'])}</p></article>
+    <article class="home-path__card"><span class="home-path__index">02 / {h(c['education_label'])}</span><h3>ITS Steve Jobs Academy</h3><p>{h(c['home_education_intro'])}</p></article>
+    <article class="home-path__card"><span class="home-path__index">03 / {h(c['education_label'])}</span><h3>{h(c['unict_name'])}</h3><p>{h(c['home_unict_intro'])}</p></article>
+    <article class="home-path__card"><span class="home-path__index">04 / {h(c['education_label'])}</span><h3>I.T. Archimede</h3><p>{h(c['home_archimede_intro'])}</p></article>
+  </div>
+</div></section>'''
+
+    published_here = sorted((item for item in ARTICLES if lang in item['languages']), key=lambda item: article_date(item, lang), reverse=True)[:2]
+    if published_here:
+        article_links = ''.join(f'<li><a href="{path(lang, "writing", item["slug"])}">{h(item["translations"][lang]["title"])} <span aria-hidden="true">↗</span></a></li>' for item in published_here)
+        body += f'''<section class="home-writing home-section section" aria-labelledby="home-writing-title"><div class="container home-writing__layout"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(extra['writing_nav'])}</p><h2 id="home-writing-title">{h(extra['writing_title'])}</h2><p>{h(extra['writing_intro'])}</p></div><ul>{article_links}</ul></div></section>'''
+
+    body += f'''<section class="home-contact home-section section" aria-labelledby="home-contact-title"><div class="container home-contact__layout"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['contact_label'])}</p><h2 id="home-contact-title">{h(c['home_contact_title'])}</h2><p>{h(c['home_contact_intro'])}</p></div><div class="home-contact__actions"><a class="button button--light" href="{path(lang,'contact')}#contactForm">{h(c['hero_contact'])}<span aria-hidden="true">↗</span></a><a class="home-contact__email" href="mailto:{h(CONTACT_EMAIL)}">{h(CONTACT_EMAIL)}</a></div></div></section>'''
     return shell(lang, 'home', body, c['title'], c['description'], image=HOME_MEDIA['portrait']['src'] if HOME_MEDIA['portrait'] else None)
 
 

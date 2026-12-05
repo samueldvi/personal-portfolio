@@ -28,7 +28,9 @@ Python (sola libreria standard) genera HTML statico da template condivisi, regis
 | `fashion-book/` | Preview separata e non indicizzabile, senza fotografie reali; non copiata in `public/` |
 | `docs/RELEASE.md` | [Controlli di rilascio e produzione](docs/RELEASE.md) |
 
-La nuova integrazione V2 è ancora in verifica: lo stato, i controlli completati e le configurazioni esterne sono documentati in [docs/V2_INTEGRATION_STATUS.md](docs/V2_INTEGRATION_STATUS.md). Il pannello editoriale non è pubblicato e richiede una prova reale con Supabase prima di essere esposto.
+Le verifiche dell'integrazione V2 e i limiti ancora aperti sono documentati in [docs/V2_INTEGRATION_STATUS.md](docs/V2_INTEGRATION_STATUS.md). Il pannello editoriale resta separato dal sito pubblico.
+
+La direzione visiva V3 e le misure prima/dopo sono in [docs/V3_DESIGN_DIRECTION.md](docs/V3_DESIGN_DIRECTION.md), [docs/V3_BASELINE.md](docs/V3_BASELINE.md) e [docs/V3_QA.md](docs/V3_QA.md). La homepage presenta tre case study documentati, poi esperienza e formazione; mostra gli articoli solo se pubblicati nella lingua corrente.
 
 Gli stessi componenti producono `/it/`, `/en/` e `/fr/`, inclusi `/about/`, `/projects/`, `/experience/`, `/contact/` e tre case study per lingua. `content/projects.json` contiene anche bozze escluse dall'output. Il PoC di Data Governance usa dati sintetici ed è separato dal tirocinio Spindox. Le evidenze e le lacune dei progetti sono annotate in [content/CASE_STUDY_AUDIT.md](content/CASE_STUDY_AUDIT.md).
 
@@ -40,7 +42,7 @@ python3 -B check_site.py
 python3 -m http.server 8000 --directory public
 ```
 
-Apri `http://localhost:8000/`. La pagina iniziale propone la lingua salvata o quella del browser senza forzare un redirect. Modifica dizionari, registri o template sorgente e rigenera `public/`; non editare le pagine generate.
+Apri `http://localhost:8000/`. Con JavaScript attivo, soltanto la root neutra `/` inoltra alla lingua scelta manualmente, alla prima lingua supportata del browser oppure a `/en/`. Senza JavaScript la root mantiene tre link HTML; le pagine localizzate non cambiano lingua automaticamente. Modifica dizionari, registri o template sorgente e rigenera `public/`; non editare le pagine generate.
 
 ## Test automatici
 

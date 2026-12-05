@@ -105,18 +105,21 @@ def check():
         assert 'Big Data NoSQL' not in markup and 'Databricks Community Edition' not in markup, f'Internal Databricks wording published: {file.relative_to(PUBLIC)}'
     for lang in LANGS:
         home = (PUBLIC / lang / 'index.html').read_text(encoding='utf-8')
-        assert all(f'class="{section}' in home for section in ('home-hero', 'home-featured', 'home-scope', 'home-path', 'home-contact')), f'Incomplete homepage: {lang}'
-        assert home.count('class="home-project"') == min(3, len(PROJECTS)), f'Featured projects mismatch: {lang}'
+        assert all(f'class="{section}' in home for section in ('home-hero', 'home-featured', 'home-path', 'home-contact')), f'Incomplete homepage: {lang}'
+        assert home.count('class="home-project"') == len(PROJECT_DETAILS[:3]), f'Featured projects mismatch: {lang}'
         assert f'id="hero-title"><span>{escape(CONTENT[lang]["hero_title"])}</span>' in home and escape(CONTENT[lang]['hero_title_follow']) in home, f'Home value proposition missing: {lang}'
+        assert 'Samuel Okotako <span>' + escape(CONTENT[lang]['hero_role']) + '</span>' in home, f'Homepage identity or role missing: {lang}'
         assert 'aria-current="page"' in home, f'Active homepage navigation missing: {lang}'
-        assert home.count('class="home-skill__evidence"') == 2 and 'home-skill__pending' not in home, f'Homepage case-study evidence mismatch: {lang}'
+        assert home.count('class="home-project__facts"') == min(3, len(PROJECT_DETAILS)), f'Homepage project evidence missing: {lang}'
+        assert all(escape(item['translations'][lang]['home_role']) in home for item in PROJECT_DETAILS[:3]), f'Homepage contributions missing: {lang}'
+        assert ('class="home-writing ' in home) == any(lang in item['languages'] for item in ARTICLES), f'Homepage writing state: {lang}'
         assert all(f'href="/{lang}/projects/{item["id"]}/"' in home for item in PROJECT_DETAILS if item['category'] in ('engineering', 'governance')), f'Available case-study link missing: {lang}'
         assert 'bank-loan-approval-prediction' not in home, f'Unverified ML draft linked from homepage: {lang}'
         cv = {item['language']: item for item in DOCUMENTS if item.get('kind') == 'cv'}
         if cv:
             expected_cv = cv[lang]['file']
             expected_label = {'it': 'Scarica il CV', 'en': 'Download resume', 'fr': 'Télécharger mon CV'}[lang]
-            assert home.count('class="home-contact__cv"') == 1, f'CV link count: {lang}'
+            assert home.count('class="home-hero__cv"') == 1, f'CV link count: {lang}'
             assert f'href="{expected_cv}" type="application/pdf" download>{expected_label}' in home, f'CV language, label or PDF path: {lang}'
         about = (PUBLIC / lang / 'about' / 'index.html').read_text(encoding='utf-8')
         assert 'id="about-beyond-title"' in about, f'About secondary section missing: {lang}'
