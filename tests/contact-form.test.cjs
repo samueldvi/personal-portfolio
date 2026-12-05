@@ -172,14 +172,16 @@ test('network error and a filled honeypot never show success', async () => {
 });
 
 for (const lang of ['it', 'en', 'fr']) {
-  test(`${lang}: generated HTML has POST, exact endpoint, named fields and one mailto link`, () => {
+  test(`${lang}: generated HTML has POST, exact endpoint, named fields and consistent mailto links`, () => {
     const html = fs.readFileSync(path.join(root, 'public', lang, 'contact', 'index.html'), 'utf8');
     const formTag = html.match(/<form\b[^>]*id="contactForm"[^>]*>/s)?.[0];
     assert.ok(formTag);
     assert.match(formTag, /method="POST"/);
     assert.match(formTag, /action="https:\/\/formspree\.io\/f\/xgaappab"/);
     const email = 'samuel.okotako.work@gmail.com';
-    assert.equal((html.match(/href="mailto:[^"]+"/g) || []).length, 1);
+    const mailto = [...html.matchAll(/href="mailto:([^"?]+)(?:\?[^"]*)?"/g)].map((match) => match[1]);
+    assert.ok(mailto.length >= 1);
+    assert.ok(mailto.every((address) => address === email));
     assert.ok(html.includes(`<a class="contact-email" href="mailto:${email}">${email}</a>`));
     for (const name of [...names, '_gotcha']) assert.match(html, new RegExp(`name="${name}"`));
   });

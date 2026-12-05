@@ -37,7 +37,7 @@ p{{margin:0;font-size:19px;line-height:1.45;color:#47574e}}
 aside{{position:relative;overflow:hidden;background:#b9d8c6}}
 aside img{{display:block;width:100%;height:100%;object-fit:cover;object-position:center 28%}}
 aside:after{{content:'';position:absolute;inset:0;border-left:8px solid #b9d8c6;pointer-events:none}}
-</style><main><div class="mark">SAMUEL OKOTAKO</div><div class="rule"></div><h1>Data holds answers.<br>I turn it into value.</h1><p>Reliable systems. Responsible use of data.</p><div class="domains">DATA ENGINEERING · MACHINE LEARNING · DATA GOVERNANCE</div></main><aside><img src="{portrait}" alt="Portrait of Samuel Okotako"></aside></html>'''
+</style><main><div class="mark">SAMUEL OKOTAKO</div><div class="rule"></div><h1>Data holds answers.<br>I turn it into value.</h1><p>Reliable systems. Responsible use of data.</p><div class="domains">DATA MANAGEMENT · DATA ENGINEERING · GOVERNANCE</div></main><aside><img src="{portrait}" alt="Portrait of Samuel Okotako"></aside></html>'''
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as temp:
         source = Path(temp) / 'social.html'

@@ -20,6 +20,8 @@ from site_content import CONTENT, EXTRA, CASE_STUDIES, LANGS
 
 ROOT = Path(__file__).resolve().parent
 CONTACT_EMAIL = 'samuel.okotako.work@gmail.com'
+GITHUB_URL = 'https://github.com/samueldvi'
+LINKEDIN_URL = 'https://www.linkedin.com/in/okotako-samuel-44492620b'
 OUTPUT = ROOT / 'public'
 BASE_ROUTES = ('home', 'about', 'projects', 'experience', 'contact')
 ORIGIN = SITE_URL if INDEXING_ENABLED else ''
@@ -355,7 +357,7 @@ def seo_head(lang, route, title, description, slug_value=None, noindex=False, im
     if ORIGIN and not noindex:
         share_image = image if article and image else SOCIAL_IMAGE
         image_url = absolute(share_image)
-        image_alt = article['image']['alt'][lang] if article and image else 'Samuel Okotako — Data Engineering, Machine Learning, Data Governance'
+        image_alt = article['image']['alt'][lang] if article and image else 'Samuel Okotako — Data Management, Data Engineering & Governance'
         tags.extend((
             f'<meta property="og:image" content="{h(image_url)}">',
             f'<meta property="og:image:alt" content="{h(image_alt)}">',
@@ -367,12 +369,32 @@ def seo_head(lang, route, title, description, slug_value=None, noindex=False, im
         if share_image == SOCIAL_IMAGE:
             tags.extend(('<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">'))
     if ORIGIN and route == 'home' and lang and not noindex:
-        data = {'@context':'https://schema.org','@type':'Person','name':'Samuel Okotako','url':absolute(path(lang))}
+        data = {'@context':'https://schema.org','@type':'Person','name':'Samuel Okotako','url':absolute(path(lang)),'description':CONTENT[lang]['hero_role']}
         tags.append(f'<script type="application/ld+json">{json_for_html_script(data)}</script>')
     if ORIGIN and article and not noindex:
         data = {'@context':'https://schema.org','@type':'Article','headline':article['translations'][lang]['title'],'datePublished':article_date(article,lang),'description':article['translations'][lang]['description'],'inLanguage':lang,'mainEntityOfPage':absolute(path(lang, 'writing', article['slug'])),'author':{'@type':'Person','name':article.get('author','Samuel Okotako')}}
         tags.append(f'<script type="application/ld+json">{json_for_html_script(data)}</script>')
     return '\n  '.join(tags)
+
+
+ICONS = {
+    'home': '<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-6h6v6"/>',
+    'about': '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-7 8-7s7 2 8 7"/>',
+    'projects': '<rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/>',
+    'writing': '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v5h4M8 12h8M8 16h8"/>',
+    'experience': '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+    'contact': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    'search': '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+    'language': '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-3 3-4 6-4 9s1 6 4 9M12 3c3 3 4 6 4 9s-1 6-4 9"/>',
+    'theme': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.5 1.5m11.2 11.2 1.5 1.5M19.1 4.9l-1.5 1.5M6.4 17.6l-1.5 1.5"/>',
+    'menu': '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    'resume': '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v5h4M8 12h8M8 16h6"/>',
+    'chevron': '<path d="m6 9 6 6 6-6"/>',
+}
+
+
+def icon(name):
+    return f'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{ICONS[name]}</svg>'
 
 
 def navigation(lang, current_route=None):
@@ -381,21 +403,51 @@ def navigation(lang, current_route=None):
     names.update(writing=c['writing_nav'], gallery=c['gallery_nav'], moments=c['moments_nav'], initiatives=c['initiatives_nav'])
     links = []
     for route in routes():
+        if route == 'writing' and not any(lang in item['languages'] for item in ARTICLES):
+            continue
         current = ' aria-current="page"' if route == current_route else ''
-        links.append(f'<a href="{path(lang, route)}"{current}>{h(names[route])}</a>')
+        primary = ' data-primary="true"' if route in ('projects', 'contact') else ''
+        links.append(f'<a href="{path(lang, route)}"{current}{primary}>{icon(route if route in ICONS else "projects")}<span>{h(names[route])}</span></a>')
     return ''.join(links)
 
 
 def language_switch(lang, route, current=True, slug_value=None):
     c = CONTENT[lang]
     article = next((item for item in ARTICLES if route == 'writing' and item['slug'] == slug_value), None)
-    links = ''.join(f'<a href="{path(code, route, slug_value if not article or code in article["languages"] else None)}" hreflang="{code}" lang="{code}" data-language="{code}"{ " aria-current=\"page\"" if code == lang and current else ""}>{code.upper()}</a>' for code in LANGS)
-    return f'<div class="language-switch" role="group" aria-label="{h(c["language_label"])}">{links}</div>'
+    language_names = {'it':'Italiano', 'en':'English', 'fr':'Français'}
+    links = ''.join(f'<a href="{path(code, route, slug_value if not article or code in article["languages"] else None)}" hreflang="{code}" lang="{code}" data-language="{code}"{ " aria-current=\"page\"" if code == lang and current else ""}><span>{h(language_names[code])}</span><small>{code.upper()}</small></a>' for code in LANGS)
+    return f'<details class="language-switch" id="languageSwitch"><summary aria-label="{h(c["language_label"])}: {h(language_names[lang])}">{icon("language")}<span class="language-switch__full">{h(language_names[lang])}</span><span class="language-switch__short">{lang.upper()}</span>{icon("chevron")}</summary><div class="language-switch__panel" role="group" aria-label="{h(c["language_label"])}">{links}</div></details>'
 
 
 def theme_control(c):
     options = ''.join(f'<option value="{value}">{h(label)}</option>' for value,label in zip(('auto','light','dark'), c['theme_options']))
-    return f'<label class="theme-control"><span class="visually-hidden">{h(c["theme_label"])}</span><select id="themeSelect" aria-label="{h(c["theme_label"])}">{options}</select></label>'
+    return f'<label class="theme-control">{icon("theme")}<span class="visually-hidden">{h(c["theme_label"])}</span><select id="themeSelect" aria-label="{h(c["theme_label"])}">{options}</select></label>'
+
+
+def search_index(lang):
+    c = CONTENT[lang]
+    extra = EXTRA[lang]
+    names = dict(zip(BASE_ROUTES, c['nav']))
+    names.update(writing=extra['writing_nav'], gallery=extra['gallery_nav'], moments=extra['moments_nav'], initiatives=extra['initiatives_nav'])
+    descriptions = {'home': c['description'], 'about': c['about_intro'], 'projects': c['projects_intro'], 'writing': extra['writing_intro'], 'experience': c['experience_intro'], 'contact': c['contact_intro'], 'gallery': extra['gallery_intro'], 'moments': extra['moments_intro'], 'initiatives': extra['initiatives_intro']}
+    entries = [{'title': names[route], 'description': descriptions[route], 'url': path(lang, route), 'type': c['search_type_page']} for route in routes() if route != 'writing' or any(lang in item['languages'] for item in ARTICLES)]
+    entries.extend((
+        {'title': 'Spindox', 'description': c['home_experience_intro'], 'url': path(lang, 'experience')+'#experience', 'type': c['search_type_experience']},
+        {'title': c['education_title'], 'description': c['education_intro'], 'url': path(lang, 'experience')+'#education', 'type': c['search_type_education']},
+        {'title': 'ITS Steve Jobs Academy', 'description': c['home_education_intro'], 'url': path(lang, 'experience')+'#education', 'type': c['search_type_education']},
+        {'title': c['unict_name'], 'description': c['home_unict_intro'], 'url': path(lang, 'experience')+'#education', 'type': c['search_type_education']},
+        {'title': 'I.T. Archimede', 'description': c['home_archimede_intro'], 'url': path(lang, 'experience')+'#education', 'type': c['search_type_education']},
+        {'title': 'GreenMindAI Catania Hackathon', 'description': c['home_hackathon_intro'], 'url': path(lang)+'#home-hackathon', 'type': c['search_type_experience']},
+    ))
+    for item in PROJECTS:
+        p = item['translations'][lang]
+        target = path(lang, 'projects', item['id']) if item.get('detail') == 'published' else path(lang, 'projects')+'#project-'+item['id']
+        entries.append({'title': p['name'], 'description': p['teaser'], 'url': target, 'type': c['search_type_case'] if item.get('detail') == 'published' else c['search_type_project']})
+    for item in ARTICLES:
+        if lang in item['languages']:
+            p = item['translations'][lang]
+            entries.append({'title': p['title'], 'description': p['description'], 'url': path(lang, 'writing', item['slug']), 'type': c['search_type_article']})
+    return entries
 
 
 def shell(lang, route, body, title, description, *, not_found=False, slug_value=None, image=None, article=None, root=False):
@@ -405,6 +457,24 @@ def shell(lang, route, body, title, description, *, not_found=False, slug_value=
     home_href = '/' if root else path(lang)
     nav = navigation(lang, route if route in routes() and not not_found else None)
     contact_script = f'<script src="{asset_prefix}contact-form.js" defer></script>' if route == 'contact' else ''
+    quick_script = f'<script src="{asset_prefix}quick-actions.js" defer></script>' if route == 'home' and not not_found else ''
+    project_current = ' aria-current="page"' if route == 'projects' and not not_found else ''
+    contact_current = ' aria-current="page"' if route == 'contact' and not not_found else ''
+    header = f'''<header class="site-header"><div class="container header-inner">
+<a class="wordmark" href="{home_href}" aria-label="SO Samuel Okotako — {h(c['nav'][0])}"><span class="wordmark-mark" aria-hidden="true">S<span>O</span></span><span class="wordmark-name">Samuel <strong>Okotako</strong></span></a>
+<nav class="header-primary" aria-label="{h(c['nav_label'])}"><a href="{path(lang,'projects')}"{project_current}>{h(c['nav'][2])}</a><a href="{path(lang,'contact')}"{contact_current}>{h(c['nav'][4])}</a></nav>
+<div class="header-tools"><button class="search-open" id="searchOpen" type="button" aria-haspopup="dialog" aria-controls="commandPalette" aria-label="{h(c['search_label'])}">{icon('search')}<span class="visually-hidden">{h(c['search_label'])}</span></button>{language_switch(lang, route if route in routes() else 'home', current=not not_found, slug_value=slug_value)}{theme_control(c)}<details class="nav-panel" id="navPanel"><summary aria-label="{h(c['menu_label'])}">{icon('menu')}<span>{h(c['menu_label'])}</span></summary><nav aria-label="{h(c['nav_label'])}">{nav}</nav></details></div>
+</div></header>'''
+    search_dialog = f'''<dialog class="command-palette" id="commandPalette" aria-labelledby="searchTitle" data-index="/search-index/{lang}.json" data-empty="{h(c['search_empty'])}" data-unavailable="{h(c['search_unavailable'])}" data-count-one="{h(c['search_count_one'])}" data-count-many="{h(c['search_count_many'])}"><div class="command-palette__head"><div><p class="eyebrow">{h(c['search_kicker'])}</p><h2 id="searchTitle">{h(c['search_label'])}</h2></div><button id="searchClose" type="button" aria-label="{h(c['search_close'])}">×</button></div><label class="command-palette__label" for="siteSearch">{h(c['search_hint'])}</label><input id="siteSearch" type="search" autocomplete="off" aria-controls="searchResults" placeholder="{h(c['search_placeholder'])}"><p id="searchStatus" class="command-palette__status" role="status" aria-live="polite"></p><ul id="searchResults" class="command-palette__results"></ul><p class="command-palette__keys">↑ ↓ · Enter · Esc</p></dialog>'''
+    quick_dialog = ''
+    if quick_script:
+        quick_dialog = f'''<dialog class="quick-dialog" id="quickDialog" aria-labelledby="quickTitle"><div class="quick-dialog__head"><h2 id="quickTitle">{h(c['quick_title'])}</h2><button id="quickClose" type="button" aria-label="{h(c['quick_close'])}">×</button></div><p id="quickContext"></p><div class="quick-dialog__links"><a id="quickCase" href="{path(lang,'projects')}">{h(c['quick_case'])} ↗</a><a id="quickGithub" href="{GITHUB_URL}" target="_blank" rel="noopener noreferrer" hidden>{h(c['quick_github'])} ↗</a><button id="quickCopy" type="button">{h(c['quick_copy'])}</button></div><p id="quickStatus" role="status" aria-live="polite" data-success="{h(c['quick_copied'])}" data-error="{h(c['quick_copy_error'])}"></p></dialog>'''
+    cv_documents = {item.get('language'): item for item in DOCUMENTS if item.get('kind') == 'cv'}
+    resume_link = f'<a href="{h(cv_documents[lang]["file"])}" type="application/pdf" download>{icon("resume")}{h(c["cv_download"])}</a>' if lang in cv_documents else ''
+    help_section = f'''<aside class="site-help" aria-labelledby="siteHelpTitle"><div class="container site-help__inner"><div><p class="eyebrow">{h(c['help_label'])}</p><h2 id="siteHelpTitle">{h(c['help_title'])}</h2></div><nav aria-label="{h(c['help_label'])}"><a href="{path(lang,'contact')}">{icon('contact')}{h(c['help_contact'])}</a>{resume_link}<a href="{path(lang,'projects')}">{icon('projects')}{h(c['help_projects'])}</a><a href="{path(lang,'experience')}">{icon('experience')}{h(c['help_experience'])}</a><a href="mailto:{h(CONTACT_EMAIL)}?subject={quote('Portfolio website issue')}">{icon('contact')}{h(c['help_issue'])}</a></nav></div></aside>'''
+    year = datetime.now(timezone.utc).year
+    writing_link = f'<a href="{path(lang,"writing")}">{h(EXTRA[lang]["writing_nav"])}</a>' if any(lang in item['languages'] for item in ARTICLES) else ''
+    footer = f'''<footer class="site-footer"><div class="container footer-inner"><div class="footer-identity"><strong>Samuel Okotako</strong><span>{h(c['hero_role'])}</span></div><nav aria-label="{h(c['footer_nav_label'])}"><a href="{path(lang,'projects')}">{h(c['nav'][2])}</a>{writing_link}<a href="{path(lang,'contact')}">{h(c['nav'][4])}</a></nav><div class="footer-social"><a href="{GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="{LINKEDIN_URL}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></div><div class="container footer-bottom"><span>© <span data-current-year>{year}</span> Samuel Okotako · {h(c['footer_rights'])}</span><a href="#main">{h(c['footer_top'])} ↑</a></div></footer>'''
     return f'''<!doctype html>
 <html lang="{lang}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{h(title)}</title>
@@ -413,13 +483,13 @@ def shell(lang, route, body, title, description, *, not_found=False, slug_value=
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/newsreader-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{asset_prefix}style.css"><script src="{asset_prefix}script.js" defer></script>{contact_script}
+  <link rel="stylesheet" href="{asset_prefix}style.css"><script src="{asset_prefix}script.js" defer></script><script src="{asset_prefix}site-search.js" defer></script>{contact_script}{quick_script}
 </head>
 <body data-page="{h(route)}">
 <a class="skip-link" href="#main">{h(c['skip'])}</a>
-<header class="site-header"><div class="container header-inner"><a class="wordmark" href="{home_href}" aria-label="SO Samuel Okotako — {h(c['nav'][0])}"><span class="wordmark-mark" aria-hidden="true">S<span>O</span></span><span>Samuel <strong>Okotako</strong></span></a><nav class="nav" id="navMenu" aria-label="{h(c['nav_label'])}">{nav}</nav><div class="header-tools">{language_switch(lang, route if route in routes() else 'home', current=not not_found, slug_value=slug_value)}{theme_control(c)}</div><button class="menu-toggle" id="menuToggle" type="button" aria-controls="navMenu" aria-expanded="false" aria-label="{h(c['menu_open'])}" data-open-label="{h(c['menu_open'])}" data-close-label="{h(c['menu_close'])}"><span></span><span></span></button></div></header>
+{header}
 <main id="main">{body}</main>
-<footer class="site-footer"><div class="container footer-inner"><span>© 2026 Samuel Okotako</span><a href="{path(lang)}">{h(c['footer_top'])} ↑</a></div></footer>
+{help_section}{footer}{search_dialog}{quick_dialog}
 </body></html>'''
 
 
@@ -474,15 +544,14 @@ def home(lang):
     <div><dt>{h(c['home_role_label'])}</dt><dd>{h(p['home_role'])}</dd></div>
     <div><dt>{h(c['field_outcome'])}</dt><dd>{h(p['outcome'])}</dd></div>
   </dl>
-  <div class="home-project__foot"><span class="home-project__stack">{h(p['tech'])}</span><a class="home-project__link" href="{href}">{h(c['selected_action'])}<span class="visually-hidden">: {h(p['name'])}</span><span aria-hidden="true">↗</span></a></div>
+  <div class="home-project__foot"><span class="home-project__stack">{h(p['tech'])}</span><div class="home-project__actions"><a class="home-project__link" href="{href}">{h(c['selected_action'])}<span class="visually-hidden">: {h(p['name'])}</span><span aria-hidden="true">↗</span></a><button type="button" class="quick-action-trigger" data-quick-url="{href}" data-quick-github="{h(item.get('github',''))}" data-quick-title="{h(p['name'])}" aria-label="{h(c['quick_open'])}: {h(p['name'])}">{icon('menu')}<span class="visually-hidden">{h(c['quick_open'])}</span></button></div></div>
 </div></article>''')
 
     portrait = portrait_figure(lang, 'home-hero')
     body = f'''<section class="home-hero home-section" aria-labelledby="hero-title">
 <div class="container home-hero__layout">
   <div class="home-hero__copy">
-    <p class="home-hero__name">Samuel Okotako <span>{h(c['hero_role'])}</span></p>
-    <p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['hero_kicker'])}</p>
+    <p class="home-hero__name"><strong>Samuel Okotako</strong><span>{h(c['hero_role'])}</span></p>
     <h1 id="hero-title"><span>{h(c['hero_title'])}</span> <span class="home-hero__promise">{h(c['hero_title_follow'])}</span></h1>
     <p class="home-hero__value">{h(c['hero_value'])}</p>
     <p class="home-hero__intro">{h(c['hero_intro'])}</p>
@@ -501,7 +570,7 @@ def home(lang):
     <article class="home-path__card"><span class="home-path__index">02 / {h(c['education_label'])}</span><h3>ITS Steve Jobs Academy</h3><p>{h(c['home_education_intro'])}</p></article>
     <article class="home-path__card"><span class="home-path__index">03 / {h(c['education_label'])}</span><h3>{h(c['unict_name'])}</h3><p>{h(c['home_unict_intro'])}</p></article>
     <article class="home-path__card"><span class="home-path__index">04 / {h(c['education_label'])}</span><h3>I.T. Archimede</h3><p>{h(c['home_archimede_intro'])}</p></article>
-  </div>
+  </div><p class="home-path__note" id="home-hackathon"><strong>GreenMindAI Catania Hackathon</strong><span>{h(c['home_hackathon_intro'])}</span></p>
 </div></section>'''
 
     published_here = sorted((item for item in ARTICLES if lang in item['languages']), key=lambda item: article_date(item, lang), reverse=True)[:2]
@@ -634,7 +703,7 @@ def project_detail(lang, item):
     index = PROJECT_DETAILS.index(item)
     next_item = PROJECT_DETAILS[(index + 1) % len(PROJECT_DETAILS)]
     next_link = f'<a class="case-next" href="{path(lang,"projects",next_item["id"])}"><span>{h(labels["case_next"])}</span><strong>{h(next_item["translations"][lang]["name"])}</strong><span aria-hidden="true">↗</span></a>' if len(PROJECT_DETAILS) > 1 else ''
-    body = f'<article class="inner-page case-page"><div class="case-hero section"><div class="container"><a class="case-hero__back" href="{path(lang,"projects")}#project-{h(item["id"])}">← {h(labels["case_back"])}</a><p class="eyebrow"><span class="eyebrow-rule"></span>{h(p["type"])}</p><h1>{h(p["name"])}</h1><p class="page-lead">{h(p["teaser"])}</p><a class="case-jump" href="#architecture">{h(labels["case_jump"])} <span aria-hidden="true">↓</span></a></div></div><div class="container case-body"><div class="case-content">{sections}{repository}</div><nav class="case-footer" aria-label="{h(labels["case_back"])}"><a class="case-back" href="{path(lang,"projects")}#project-{h(item["id"])}">← {h(labels["case_back"])}</a>{next_link}</nav></div></article>'
+    body = f'<article class="inner-page case-page"><div class="case-hero section"><div class="container"><a class="case-hero__back" href="{path(lang,"projects")}#project-{h(item["id"])}">← {h(labels["case_back"])}</a><p class="eyebrow"><span class="eyebrow-rule"></span>{h(p["type"])}</p><h1>{h(p["name"])}</h1><p class="page-lead">{h(p["teaser"])}</p><div class="case-hero__actions"><a class="case-jump" href="#architecture">{h(labels["case_jump"])} <span aria-hidden="true">↓</span></a></div></div></div><div class="container case-body"><div class="case-content">{sections}{repository}</div><nav class="case-footer" aria-label="{h(labels["case_back"])}"><a class="case-back" href="{path(lang,"projects")}#project-{h(item["id"])}">← {h(labels["case_back"])}</a>{next_link}</nav></div></article>'
     return shell(lang,'projects',body,f'{p["name"]} | Samuel Okotako',p['teaser'],slug_value=item['id'])
 
 
@@ -778,7 +847,7 @@ def root_landing():
     c=EXTRA['en']; ui=CONTENT['en']
     seo=seo_head(None,'home',c['gateway_title'],c['gateway_description'])
     cards=''.join(f'<a class="language-card" href="{code}/" data-language="{code}" hreflang="{code}" lang="{code}"><span>{code.upper()}</span><strong>{h(name)}</strong><small>{h(c[f"gateway_card_{code}"])}</small><span aria-hidden="true">↗</span></a>' for code,name in [('it','Italiano'),('en','English'),('fr','Français')])
-    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{h(c["gateway_title"])}</title>{seo}{early_theme()}<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><script src="script.js" defer></script></head><body data-page="gateway"><a class="skip-link" href="#main">{h(ui["skip"])}</a><header class="site-header"><div class="container header-inner"><a class="wordmark" href="/" aria-label="SO Samuel Okotako — {h(ui["nav"][0])}"><span class="wordmark-mark" aria-hidden="true">S<span>O</span></span><span>Samuel <strong>Okotako</strong></span></a><div class="header-tools">{theme_control(ui)}</div></div></header><main id="main" class="gateway-main"><div class="container"><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c["gateway_eyebrow"])}</p><h1>{h(c["gateway_heading"])}</h1><p>{h(c["gateway_intro"])}</p><p class="gateway-hint" id="languageHint" aria-live="polite" data-legacy-hint="{h(c["gateway_legacy"])}" data-suggested-template="{h(c["gateway_suggested"])}">{h(c["gateway_initial"])}</p><div class="language-grid">{cards}</div></div></main><footer class="site-footer"><div class="container footer-inner"><span>© 2026 Samuel Okotako</span><a href="en/">{h(c["gateway_enter"])} ↗</a></div></footer></body></html>'''
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{h(c["gateway_title"])}</title>{seo}{early_theme()}<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><script src="script.js" defer></script></head><body data-page="gateway"><a class="skip-link" href="#main">{h(ui["skip"])}</a><header class="site-header"><div class="container header-inner"><a class="wordmark" href="/" aria-label="SO Samuel Okotako — {h(ui["nav"][0])}"><span class="wordmark-mark" aria-hidden="true">S<span>O</span></span><span>Samuel <strong>Okotako</strong></span></a><div class="header-tools">{theme_control(ui)}</div></div></header><main id="main" class="gateway-main"><div class="container"><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c["gateway_eyebrow"])}</p><h1>{h(c["gateway_heading"])}</h1><p>{h(c["gateway_intro"])}</p><p class="gateway-hint" id="languageHint" aria-live="polite" data-legacy-hint="{h(c["gateway_legacy"])}" data-suggested-template="{h(c["gateway_suggested"])}">{h(c["gateway_initial"])}</p><div class="language-grid">{cards}</div></div></main><footer class="site-footer"><div class="container footer-inner"><span>© <span data-current-year>{datetime.now(timezone.utc).year}</span> Samuel Okotako</span><a href="en/">{h(c["gateway_enter"])} ↗</a></div></footer></body></html>'''
 
 
 def root_404():
@@ -920,12 +989,15 @@ def main():
     (OUTPUT / '.generated-by-build-pages').write_text('Generated by build_pages.py; edit sources outside public/.\n')
     shutil.copy2(ROOT / 'style.css', OUTPUT / 'style.css')
     shutil.copy2(ROOT / 'script.js', OUTPUT / 'script.js')
+    shutil.copy2(ROOT / 'site-search.js', OUTPUT / 'site-search.js')
+    shutil.copy2(ROOT / 'quick-actions.js', OUTPUT / 'quick-actions.js')
     shutil.copy2(ROOT / 'contact-form.js', OUTPUT / 'contact-form.js')
     shutil.copy2(ROOT / 'writing-search.js', OUTPUT / 'writing-search.js')
     if redirects:
         shutil.copy2(redirects, OUTPUT / '_redirects')
     builders={'home':home,'about':about,'projects':projects,'experience':experience,'contact':contact,'writing':writing,'gallery':gallery,'moments':moments,'initiatives':initiatives}
     for lang in LANGS:
+        save(Path('search-index') / f'{lang}.json', json.dumps(search_index(lang), ensure_ascii=False, separators=(',', ':')))
         for route in routes():
             local=Path(lang)/('index.html' if route=='home' else f'{route}/index.html')
             save(local,builders[route](lang))
