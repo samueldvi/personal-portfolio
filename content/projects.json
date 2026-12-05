@@ -12,6 +12,7 @@
         "problem": "Proteggere identificativi sensibili senza interrompere relazioni e vincoli tra tabelle.",
         "approach": "Flusso di inventario, classificazione, mascheramento e validazione con policy esplicite.",
         "outcome": "Su dati sintetici: 20 tabelle sorgente e 20 protette, 109 colonne inventariate.",
+        "home_role": "Ho progettato il flusso CLI, le regole di mascheramento e i test automatici.",
         "tech": "Python · PostgreSQL · YAML"
       },
       "en": {
@@ -22,6 +23,7 @@
         "problem": "Protect sensitive identifiers without breaking relationships and constraints across tables.",
         "approach": "Inventory, classification, masking and validation with explicit policies.",
         "outcome": "Synthetic workload: 20 source and 20 protected tables, 109 inventoried columns.",
+        "home_role": "I designed the CLI workflow, masking rules and automated checks.",
         "tech": "Python · PostgreSQL · YAML"
       },
       "fr": {
@@ -32,6 +34,7 @@
         "problem": "Protéger les identifiants sensibles sans rompre relations et contraintes entre tables.",
         "approach": "Inventaire, classification, masquage et validation fondés sur des politiques explicites.",
         "outcome": "Sur données synthétiques : 20 tables sources et 20 protégées, 109 colonnes inventoriées.",
+        "home_role": "J’ai conçu le processus en ligne de commande, les règles de masquage et les tests automatisés.",
         "tech": "Python · PostgreSQL · YAML"
       }
     },
@@ -50,6 +53,7 @@
         "problem": "Evitare duplicati e metriche incoerenti quando arrivano correzioni e colonne nuove.",
         "approach": "Python e DuckDB per generazione e ingestion; dbt per staging e mart; Streamlit legge lo snapshot.",
         "outcome": "Nel workload sintetico documentato: 5.010 righe d’ordine correnti, replay idempotente e parità con il full refresh.",
+        "home_role": "Ho sviluppato ingestion, modelli dbt, test e dashboard Streamlit.",
         "tech": "Python · DuckDB · dbt · Streamlit"
       },
       "en": {
@@ -60,6 +64,7 @@
         "problem": "Avoid duplicates and inconsistent metrics when corrections and new columns arrive.",
         "approach": "Python and DuckDB for generation and ingestion; dbt for staging and marts; Streamlit reads the snapshot.",
         "outcome": "Documented synthetic workload: 5,010 current order lines, idempotent replay and full-refresh parity.",
+        "home_role": "I built ingestion, dbt models, tests and the Streamlit dashboard.",
         "tech": "Python · DuckDB · dbt · Streamlit"
       },
       "fr": {
@@ -70,6 +75,7 @@
         "problem": "Éviter les doublons et indicateurs incohérents lorsque des corrections et de nouvelles colonnes arrivent.",
         "approach": "Python et DuckDB pour la génération et l’ingestion ; dbt pour staging et marts ; Streamlit lit l’instantané.",
         "outcome": "Jeu synthétique documenté : 5 010 lignes de commande courantes, rejeu idempotent et correspondance avec le recalcul complet.",
+        "home_role": "J’ai développé l’ingestion, les modèles dbt, les tests et le tableau de bord Streamlit.",
         "tech": "Python · DuckDB · dbt · Streamlit"
       }
     },
@@ -88,6 +94,7 @@
         "problem": "Organizzare annunci e recensioni di due città per preparare analisi confrontabili.",
         "approach": "Notebook Databricks con ingestion Bronze, trasformazione Silver degli annunci e viste analitiche Gold.",
         "outcome": "Sono documentati i notebook dei tre livelli e le configurazioni di due grafici.",
+        "home_role": "Ho coordinato il gruppo e curato l’ingestion Bronze; Silver e Gold sono lavoro collettivo.",
         "tech": "Databricks · PySpark · Spark SQL · Delta Lake"
       },
       "en": {
@@ -98,6 +105,7 @@
         "problem": "Organize listings and reviews from two cities for comparable analysis.",
         "approach": "Databricks notebooks cover Bronze ingestion, Silver listings transformation and Gold analytical views.",
         "outcome": "The three layers’ source notebooks and two chart configurations are documented.",
+        "home_role": "I led the team and focused on Bronze ingestion; Silver and Gold were group work.",
         "tech": "Databricks · PySpark · Spark SQL · Delta Lake"
       },
       "fr": {
@@ -108,6 +116,7 @@
         "problem": "Organiser les annonces et les avis de deux villes pour préparer des analyses comparables.",
         "approach": "Les notebooks Databricks couvrent l’ingestion Bronze, la transformation Silver des annonces et les vues analytiques Gold.",
         "outcome": "Les notebooks sources des trois couches et deux configurations de graphiques sont documentés.",
+        "home_role": "J’ai coordonné l’équipe et assuré surtout l’ingestion Bronze ; Silver et Gold relèvent du groupe.",
         "tech": "Databricks · PySpark · Spark SQL · Delta Lake"
       }
     },

@@ -66,6 +66,13 @@ class WritingLocaleTests(unittest.TestCase):
             self.assertFalse((public / 'en/writing/never-publish-draft').exists())
             self.assertFalse((public / 'en/writing/never-publish-private').exists())
             self.assertTrue((public / 'it/writing/index.html').exists())
+            english_home = (public / 'en/index.html').read_text()
+            self.assertIn('class="home-writing home-section section"', english_home)
+            self.assertIn('href="/en/writing/sample-english-article/"', english_home)
+            for other in ('it', 'fr'):
+                other_home = (public / other / 'index.html').read_text()
+                self.assertNotIn('class="home-writing home-section section"', other_home)
+                self.assertNotIn('sample-english-article', other_home)
             feed = ET.parse(public / 'en/writing/feed.xml')
             self.assertEqual(len(feed.findall('.//item')), 1)
             self.assertEqual(len(ET.parse(public / 'it/writing/feed.xml').findall('.//item')), 0)

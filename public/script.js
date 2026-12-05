@@ -28,9 +28,12 @@
   });
   if (document.body.dataset.page === 'gateway') {
     const supported = new Set([...document.querySelectorAll('.language-card[data-language]')].map((link) => link.dataset.language));
-    const browserPrimary = (navigator.languages?.[0] || navigator.language || '').split('-')[0].toLowerCase();
     const manual = read('portfolio-language');
-    const preferred = supported.has(manual) ? manual : supported.has(browserPrimary) ? browserPrimary : 'en';
+    const browserLanguages = [...(navigator.languages || []), navigator.language];
+    const browserPreferred = browserLanguages
+      .map((value) => typeof value === 'string' ? value.split(/[-_]/, 1)[0].toLowerCase() : '')
+      .find((value) => supported.has(value));
+    const preferred = supported.has(manual) ? manual : browserPreferred || 'en';
     const suggested = document.querySelector(`[data-language="${preferred}"]`);
     if (suggested) suggested.classList.add('is-recommended');
     const hint = document.getElementById('languageHint');
@@ -43,6 +46,12 @@
     } else if (hint) {
       const name = suggested?.querySelector('strong')?.textContent || preferred.toUpperCase();
       hint.textContent = hint.dataset.suggestedTemplate.replace('{language}', name);
+    }
+    // The neutral root is a language gateway. Localized URLs never auto-redirect.
+    if (window.location.pathname === '/') {
+      const section = legacySection === undefined ? '' : legacySection;
+      const hash = legacySection === undefined ? window.location.hash : '';
+      window.location.replace(`/${preferred}/${section}${window.location.search}${hash}`);
     }
   }
 
