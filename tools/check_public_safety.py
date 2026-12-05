@@ -23,6 +23,42 @@ SECRETS = {
     'GitHub token': re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b'),
     'Slack token': re.compile(r'\bxox[baprs]-[A-Za-z0-9-]{20,}\b'),
 }
+PUBLIC_EMAIL = 'samuel.okotako.work@gmail.com'
+PUBLIC_LINKS = ('https://samuelokotako.com', 'https://github.com/samueldvi',
+                'https://www.linkedin.com/in/okotako-samuel-44492620b/',
+                f'mailto:{PUBLIC_EMAIL}')
+
+
+def inspect_cv_text(body, links, language):
+    """Check extractable content and link destinations, without logging personal data."""
+    issues = []
+    emails = {value.lower() for value in re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', body)}
+    if emails != {PUBLIC_EMAIL}:
+        issues.append('CV email differs from the approved public address')
+    if re.search(r'(?:\+|00)\s*\d[\d\s().-]{7,}\d', body) or 'tel:' in links.lower():
+        issues.append('CV contains a phone number or telephone link')
+    if not any(label in body.upper() for label in {'it': ('LINGUE',), 'en': ('LANGUAGES',), 'fr': ('LANGUES',)}[language]):
+        issues.append('CV lacks its language section')
+    if not all(level in body for level in ('C1', 'B1', '110/110')):
+        issues.append('CV lacks required language levels or ITS grade')
+    for link in re.findall(r'(?:https?://|mailto:|tel:)\S+', links):
+        if not any(link.startswith(allowed) for allowed in PUBLIC_LINKS):
+            issues.append('CV contains an unreviewed link destination')
+            break
+    if f'mailto:{PUBLIC_EMAIL}' not in links:
+        issues.append('CV email link is missing')
+    return issues
+
+
+def inspect_cv_pdf(file, language):
+    try:
+        body = subprocess.run(['pdftotext', '-layout', str(file), '-'], check=True,
+                              capture_output=True, text=True).stdout
+        links = subprocess.run(['pdfinfo', '-url', str(file)], check=True,
+                               capture_output=True, text=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ['CV needs a readable PDF and Poppler text/link inspection']
+    return inspect_cv_text(body, links, language)
 
 
 def embedded_image_metadata(file):
@@ -75,6 +111,10 @@ def check():
         public_path = str(item.get('file') or '').lstrip('/')
         if item.get('status') == 'published' and approval.get('owner') is True and approval.get('privacy_reviewed') is True and source.endswith('.pdf') and public_path.endswith('.pdf'):
             approved_pdfs.update((source, 'public/' + public_path))
+            if item.get('kind') == 'cv':
+                pdf = ROOT / source
+                if pdf.is_file():
+                    issues.extend(f'{issue}: {source}' for issue in inspect_cv_pdf(pdf, item['language']))
     files = (path for path in ROOT.rglob('*') if path.is_file() and not any(part in {'.git', '__pycache__', 'node_modules'} for part in path.relative_to(ROOT).parts))
     for file in files:
         relative = file.relative_to(ROOT)
@@ -101,7 +141,7 @@ def check():
                 issues.append(f'Embedded image metadata in {label}: {", ".join(sorted(metadata))}')
         if suffix == '.pdf' and label not in approved_pdfs:
             issues.append(f'PDF needs an explicit privacy and publication review: {label}')
-        if relative.parts[0] == 'public' and (suffix not in PUBLIC_ASSET_SUFFIXES and file.name not in {'.generated-by-build-pages', '_redirects'} and relative not in PUBLIC_SEARCH_INDEXES):
+        if relative.parts[0] == 'public' and (suffix not in PUBLIC_ASSET_SUFFIXES and file.name not in {'.generated-by-build-pages', '_redirects', '_headers'} and relative not in PUBLIC_SEARCH_INDEXES):
             issues.append(f'Unexpected public asset type: {label}')
         if suffix in TEXT_SUFFIXES and file.stat().st_size < 2_000_000:
             text = file.read_text(encoding='utf-8', errors='replace')

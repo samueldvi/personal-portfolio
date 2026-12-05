@@ -83,6 +83,8 @@
       const frame = document.createElement('iframe');
       frame.src = button.dataset.embedUrl;
       frame.title = button.dataset.embedTitle;
+      frame.width = button.dataset.embedWidth;
+      frame.height = button.dataset.embedHeight;
       frame.loading = 'lazy';
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
       frame.allowFullscreen = true;

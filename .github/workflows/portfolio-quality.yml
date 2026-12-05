@@ -27,6 +27,12 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Install PDF inspection tools
+        run: |
+          if python3 -c 'import json,sys; sys.exit(not any(x.get("status") == "published" and x.get("kind") == "cv" for x in json.load(open("content/documents.json"))))'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq poppler-utils
+          fi
       - name: Generate static pages
         run: python3 -B build_pages.py
       - name: Check routes, SEO state and assets
