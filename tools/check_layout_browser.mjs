@@ -16,7 +16,12 @@ const profile = mkdtempSync(join(tmpdir(), 'portfolio-layout-'));
 const chrome = spawn(chromePath, [
   '--headless=new', '--disable-gpu', '--no-sandbox', '--remote-allow-origins=*',
   '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'
-], { stdio: 'ignore' });
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+let chromeStartupError = '';
+chrome.stderr.on('data', (chunk) => {
+  chromeStartupError = (chromeStartupError + chunk.toString()).slice(-2000);
+});
+chrome.on('error', (error) => { chromeStartupError = error.message; });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let socket;
 let checks = 0;
@@ -25,7 +30,7 @@ const exceptions = [];
 try {
   const portFile = join(profile, 'DevToolsActivePort');
   for (let attempt = 0; attempt < 100 && !existsSync(portFile); attempt++) await pause(100);
-  if (!existsSync(portFile)) throw new Error('Chrome DevTools did not start');
+  if (!existsSync(portFile)) throw new Error(`Chrome DevTools did not start: ${chromeStartupError || 'no Chrome diagnostic output'}`);
   const port = readFileSync(portFile, 'utf8').split('\n')[0];
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   socket = new WebSocket(targets.find((target) => target.type === 'page').webSocketDebuggerUrl);
