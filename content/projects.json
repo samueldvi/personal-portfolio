@@ -38,7 +38,8 @@
         "tech": "Python · PostgreSQL · YAML"
       }
     },
-    "detail": "published"
+    "detail": "published",
+    "github": "https://github.com/samueldvi/relational-data-privacy-governance"
   },
   {
     "id": "dbt",
@@ -79,7 +80,8 @@
         "tech": "Python · DuckDB · dbt · Streamlit"
       }
     },
-    "detail": "published"
+    "detail": "published",
+    "github": "https://github.com/samueldvi/ecommerce-dbt-duckdb-pipeline"
   },
   {
     "id": "nosql",

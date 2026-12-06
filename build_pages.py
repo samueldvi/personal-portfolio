@@ -544,7 +544,7 @@ def shell(lang, route, body, title, description, *, not_found=False, seo_noindex
         quick_dialog = f'''<dialog class="quick-dialog" id="quickDialog" aria-labelledby="quickTitle"><div class="quick-dialog__head"><h2 id="quickTitle">{h(c['quick_title'])}</h2><button id="quickClose" type="button" aria-label="{h(c['quick_close'])}">×</button></div><p id="quickContext"></p><div class="quick-dialog__links"><a id="quickCase" href="{path(lang,'projects')}">{h(c['quick_case'])} ↗</a><a id="quickGithub" href="{GITHUB_URL}" target="_blank" rel="noopener noreferrer" hidden>{h(c['quick_github'])} ↗</a><button id="quickCopy" type="button">{h(c['quick_copy'])}</button></div><p id="quickStatus" role="status" aria-live="polite" data-success="{h(c['quick_copied'])}" data-error="{h(c['quick_copy_error'])}"></p></dialog>'''
     cv_documents = {item.get('language'): item for item in DOCUMENTS if item.get('kind') == 'cv'}
     resume_link = f'<a href="{h(cv_documents[lang]["file"])}" type="application/pdf" download>{icon("resume")}{h(c["cv_download"])}</a>' if lang in cv_documents else ''
-    help_section = f'''<aside class="site-help" aria-labelledby="siteHelpTitle"><div class="container site-help__inner"><div><p class="eyebrow">{h(c['help_label'])}</p><h2 id="siteHelpTitle">{h(c['help_title'])}</h2></div><nav aria-label="{h(c['help_label'])}"><a href="{path(lang,'contact')}">{icon('contact')}{h(c['help_contact'])}</a>{resume_link}<a href="{path(lang,'projects')}">{icon('projects')}{h(c['help_projects'])}</a><a href="{path(lang,'experience')}">{icon('experience')}{h(c['help_experience'])}</a><a href="mailto:{h(CONTACT_EMAIL)}?subject={quote('Portfolio website issue')}">{icon('contact')}{h(c['help_issue'])}</a></nav></div></aside>'''
+    help_section = f'''<aside class="site-help" aria-labelledby="siteHelpTitle"><div class="container site-help__inner"><div><p class="eyebrow">{h(c['help_label'])}</p><h2 id="siteHelpTitle">{h(c['help_title'])}</h2></div><nav aria-label="{h(c['help_label'])}"><a href="{path(lang,'contact')}">{icon('contact')}{h(c['help_contact'])}</a>{resume_link}<a href="{path(lang,'projects')}">{icon('projects')}{h(c['help_projects'])}</a><a href="{path(lang,'experience')}">{icon('experience')}{h(c['help_experience'])}</a><!--email_off--><a href="mailto:{h(CONTACT_EMAIL)}?subject={quote('Portfolio website issue')}">{icon('contact')}{h(c['help_issue'])}</a><!--/email_off--></nav></div></aside>'''
     year = datetime.now(timezone.utc).year
     writing_link = f'<a href="{path(lang,"writing")}">{h(EXTRA[lang]["writing_nav"])}</a>' if any(lang in item['languages'] for item in ARTICLES) else ''
     analytics_preferences = f'<button type="button" class="analytics-preferences" id="analyticsPreferences" hidden>{h(c["analytics_preferences"])}</button>' if analytics_active else ''
@@ -622,6 +622,12 @@ def home(lang):
   <div class="home-project__foot"><span class="home-project__stack">{h(p['tech'])}</span><div class="home-project__actions"><a class="home-project__link" href="{href}">{h(c['selected_action'])}<span class="visually-hidden">: {h(p['name'])}</span><span aria-hidden="true">↗</span></a><button type="button" class="quick-action-trigger" data-quick-url="{href}" data-quick-github="{h(item.get('github',''))}" data-quick-title="{h(p['name'])}" aria-label="{h(c['quick_open'])}: {h(p['name'])}">{icon('menu')}<span class="visually-hidden">{h(c['quick_open'])}</span></button></div></div>
 </div></article>''')
 
+    bike = next((item for item in PROJECTS if item['id'] == 'bike-sharing'), None)
+    backend_link = ''
+    if bike:
+        bike_href = f'{path(lang, "projects")}#project-{slug(bike["id"])}'
+        backend_link = f'<div class="home-featured__more"><span>{h(c["home_backend_label"])}</span><a class="text-link" href="{bike_href}">{h(bike["translations"][lang]["name"])}<span aria-hidden="true">↗</span></a></div>'
+
     portrait = portrait_figure(lang, 'home-hero')
     body = f'''<section class="home-hero home-section" aria-labelledby="hero-title">
 <div class="container home-hero__layout">
@@ -636,7 +642,7 @@ def home(lang):
 </div></section>
 <section class="home-featured home-section section" aria-labelledby="home-featured-title"><div class="container">
   <div class="home-section-head"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['selected_label'])}</p><h2 id="home-featured-title">{h(c['selected_title'])}</h2></div><div class="home-section-head__aside"><p>{h(c['selected_intro'])}</p><a class="text-link" href="{path(lang,'projects')}">{h(c['home_all_projects'])}<span aria-hidden="true">↗</span></a></div></div>
-  <div class="home-projects">{''.join(featured)}</div>
+  <div class="home-projects">{''.join(featured)}</div>{backend_link}
 </div></section>
 <section class="home-path home-section section" aria-labelledby="home-path-title"><div class="container">
   <div class="home-section-head"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['home_path_label'])}</p><h2 id="home-path-title">{h(c['home_path_title'])}</h2></div><a class="text-link" href="{path(lang,'experience')}">{h(c['home_experience_link'])}<span aria-hidden="true">↗</span></a></div>
@@ -653,7 +659,7 @@ def home(lang):
         article_links = ''.join(f'<li><a href="{path(lang, "writing", item["slug"])}">{h(item["translations"][lang]["title"])} <span aria-hidden="true">↗</span></a></li>' for item in published_here)
         body += f'''<section class="home-writing home-section section" aria-labelledby="home-writing-title"><div class="container home-writing__layout"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(extra['writing_nav'])}</p><h2 id="home-writing-title">{h(extra['writing_title'])}</h2><p>{h(extra['writing_intro'])}</p></div><ul>{article_links}</ul></div></section>'''
 
-    body += f'''<section class="home-contact home-section section" aria-labelledby="home-contact-title"><div class="container home-contact__layout"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['contact_label'])}</p><h2 id="home-contact-title">{h(c['home_contact_title'])}</h2><p>{h(c['home_contact_intro'])}</p></div><div class="home-contact__actions"><a class="button button--light" href="{path(lang,'contact')}#contactForm">{h(c['hero_contact'])}<span aria-hidden="true">↗</span></a><a class="home-contact__email" href="mailto:{h(CONTACT_EMAIL)}">{h(CONTACT_EMAIL)}</a></div></div></section>'''
+    body += f'''<section class="home-contact home-section section" aria-labelledby="home-contact-title"><div class="container home-contact__layout"><div><p class="eyebrow"><span class="eyebrow-rule"></span>{h(c['contact_label'])}</p><h2 id="home-contact-title">{h(c['home_contact_title'])}</h2><p>{h(c['home_contact_intro'])}</p></div><div class="home-contact__actions"><a class="button button--light" href="{path(lang,'contact')}#contactForm">{h(c['hero_contact'])}<span aria-hidden="true">↗</span></a><!--email_off--><a class="home-contact__email" href="mailto:{h(CONTACT_EMAIL)}">{h(CONTACT_EMAIL)}</a><!--/email_off--></div></div></section>'''
     return shell(lang, 'home', body, c['title'], c['description'], image=HOME_MEDIA['portrait']['src'] if HOME_MEDIA['portrait'] else None)
 
 
@@ -744,12 +750,13 @@ def experience(lang):
 def contact(lang):
     c = CONTENT[lang]
     reasons = ''.join(f'<option value="{value}">{h(c[key])}</option>' for value, key in (
+        ('hiring', 'form_reason_hiring'),
         ('project', 'form_reason_project'),
         ('collaboration', 'form_reason_collaboration'),
         ('question', 'form_reason_question'),
         ('other', 'form_reason_other'),
     ))
-    body = f'''<section class="section contact inner-page" id="contact" aria-labelledby="contact-title"><div class="container contact-layout"><div class="contact-copy"><p class="eyebrow">{h(c['contact_label'])}</p><h1 id="contact-title">{h(c['contact_title'])}</h1><p>{h(c['contact_intro'])}</p><div class="contact-actions"><a class="button button--solid" href="#contactForm">{h(c['contact_form_action'])}<span aria-hidden="true">↗</span></a><a class="contact-email" href="mailto:{h(CONTACT_EMAIL)}">{h(CONTACT_EMAIL)}</a></div><div class="contact-social"><a href="https://github.com/samueldvi" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://www.linkedin.com/in/okotako-samuel-44492620b" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></div><div class="form-panel"><div class="form-panel__head"><h2>{h(c['form_title'])}</h2></div><p id="formNote">{h(c['form_note'])}</p>
+    body = f'''<section class="section contact inner-page" id="contact" aria-labelledby="contact-title"><div class="container contact-layout"><div class="contact-copy"><p class="eyebrow">{h(c['contact_label'])}</p><h1 id="contact-title">{h(c['contact_title'])}</h1><p>{h(c['contact_intro'])}</p><div class="contact-actions"><a class="button button--solid" href="#contactForm">{h(c['contact_form_action'])}<span aria-hidden="true">↗</span></a><!--email_off--><a class="contact-email" href="mailto:{h(CONTACT_EMAIL)}">{h(CONTACT_EMAIL)}</a><!--/email_off--></div><div class="contact-social"><a href="https://github.com/samueldvi" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://www.linkedin.com/in/okotako-samuel-44492620b" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></div><div class="form-panel"><div class="form-panel__head"><h2>{h(c['form_title'])}</h2></div><p id="formNote">{h(c['form_note'])}</p>
 <form id="contactForm" action="https://formspree.io/f/xgaappab" method="POST" aria-describedby="formNote formPrivacy" data-sending="{h(c['form_sending'])}" data-success="{h(c['form_success'])}" data-error-required="{h(c['form_error_required'])}" data-error-email="{h(c['form_error_email'])}" data-error-invalid="{h(c['form_error_invalid'])}" data-error-server-field="{h(c['form_error_server_field'])}" data-error-validation="{h(c['form_error_validation'])}" data-error-server-validation="{h(c['form_error_server_validation'])}" data-error-rate="{h(c['form_error_rate'])}" data-error-blocked="{h(c['form_error_blocked'])}" data-error-honeypot="{h(c['form_error_honeypot'])}" data-error-http="{h(c['form_error_http'])}" data-error-network="{h(c['form_error_network'])}">
 <fieldset><legend class="visually-hidden">{h(c['form_title'])}</legend>
 <div class="form-field"><label for="contactName">{h(c['form_name'])}</label><input id="contactName" name="name" type="text" autocomplete="name" required maxlength="120" aria-describedby="contactNameError"><span class="form-field-error" id="contactNameError" data-error-for="name"></span></div>
