@@ -161,11 +161,51 @@
     "detail": "draft"
   },
   {
+    "id": "bike-sharing",
+    "status": "published",
+    "detail": "draft",
+    "category": "backend-cloud",
+    "number": "05",
+    "github": "https://github.com/samueldvi/bike-sharing-platform",
+    "translations": {
+      "it": {
+        "name": "Bike-Sharing Platform",
+        "type": "Backend & Cloud Engineering · progetto personale",
+        "teaser": "Servizio REST per assegnare e rilasciare biciclette e consultare quelle in uso.",
+        "context": "Progetto personale per un programma locale di bike sharing non commerciale.",
+        "problem": "Evitare assegnazioni attive simultanee della stessa bicicletta o allo stesso utente.",
+        "approach": "FastAPI, casi d’uso e regole di dominio separati, repository in memoria, health check, OpenAPI e Docker Compose.",
+        "outcome": "Il codice espone gli endpoint /v1/assign, /v1/release, /v1/bikes-in-use e /v1/user-bike/{user_id}. Il repository documenta uno scenario di esecuzione su AWS EC2.",
+        "tech": "Python · FastAPI · Docker · Docker Compose"
+      },
+      "en": {
+        "name": "Bike-Sharing Platform",
+        "type": "Backend & Cloud Engineering · personal project",
+        "teaser": "REST service for assigning and releasing bicycles and listing those currently in use.",
+        "context": "Personal project for a local, non-commercial bike-sharing program.",
+        "problem": "Prevent a bicycle or a user from holding multiple active assignments at once.",
+        "approach": "FastAPI, separate use cases and domain rules, an in-memory repository, health check, OpenAPI and Docker Compose.",
+        "outcome": "The code exposes /v1/assign, /v1/release, /v1/bikes-in-use and /v1/user-bike/{user_id}. The repository documents an AWS EC2 deployment scenario.",
+        "tech": "Python · FastAPI · Docker · Docker Compose"
+      },
+      "fr": {
+        "name": "Bike-Sharing Platform",
+        "type": "Ingénierie backend et cloud · projet personnel",
+        "teaser": "Service REST pour attribuer et restituer des vélos et consulter ceux en cours d’utilisation.",
+        "context": "Projet personnel pour un service local de vélos partagés non commercial.",
+        "problem": "Éviter qu’un vélo ou un utilisateur ait plusieurs attributions actives simultanément.",
+        "approach": "FastAPI, cas d’usage et règles métier séparés, stockage en mémoire, contrôle de disponibilité, OpenAPI et Docker Compose.",
+        "outcome": "Le code expose /v1/assign, /v1/release, /v1/bikes-in-use et /v1/user-bike/{user_id}. Le dépôt décrit un scénario de déploiement sur AWS EC2.",
+        "tech": "Python · FastAPI · Docker · Docker Compose"
+      }
+    }
+  },
+  {
     "id": "bank-loan-approval-prediction",
     "status": "draft",
     "detail": "draft",
     "category": "machine-learning",
-    "number": "05",
+    "number": "06",
     "translations": {
       "it": {
         "name": "Bank Loan Approval Prediction",

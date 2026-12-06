@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {normalize, findResults} = require('../site-search.js');
+const {normalize, findResults, isSafeSearchUrl} = require('../site-search.js');
 
 const root = path.resolve(__dirname, '..');
 
@@ -26,6 +26,23 @@ test('title matches rank ahead of description matches', () => {
   assert.equal(findResults(Array(20).fill(entries[0]), '').length, 12);
 });
 
+test('search query is bounded and HTML-like text is treated as plain text', () => {
+  const entries = [{title: '<script>alert(1)</script>', description: 'électronique 東京', type: 'Case study'}];
+  assert.deepEqual(findResults(entries, '<script>'), entries);
+  assert.deepEqual(findResults(entries, 'ELECTRONIQUE'), entries);
+  assert.deepEqual(findResults(entries, '東京'), entries);
+  assert.deepEqual(findResults(entries, 'x'.repeat(10000)), []);
+});
+
+test('search links accept only exact same-language static routes', () => {
+  for (const route of ['/en/', '/en/projects/', '/en/projects/governance/', '/en/#home-hackathon']) {
+    assert.equal(isSafeSearchUrl(route, 'en'), true, route);
+  }
+  for (const route of ['javascript:alert(1)', '//evil.example/en/', '/en//evil.example/', '/en/%2f%2fevil/', '/en/../it/', '/fr/projects/', '/en/projects/?next=https://evil.example', '/en/projects/#x<svg>']) {
+    assert.equal(isSafeSearchUrl(route, 'en'), false, route);
+  }
+});
+
 test('generated indexes contain published local routes and no drafts or private surfaces', () => {
   const projects = JSON.parse(fs.readFileSync(path.join(root, 'content/projects.json'), 'utf8'));
   for (const language of ['it', 'en', 'fr']) {
@@ -34,6 +51,7 @@ test('generated indexes contain published local routes and no drafts or private 
     assert.ok(entries.some((entry) => entry.title === 'ITS Steve Jobs Academy'));
     for (const entry of entries) {
       assert.match(entry.url, new RegExp(`^/${language}/`));
+      assert.equal(isSafeSearchUrl(entry.url, language), true);
       assert.doesNotMatch(entry.url, /editorial|fashion-book|drafts/);
     }
     for (const item of projects.filter((project) => project.status === 'draft')) {

@@ -20,7 +20,7 @@ def run_mode(name, settings, indexable):
         site = Path(temp) / 'site'
         shutil.copytree(ROOT, site, ignore=shutil.ignore_patterns('.git', 'public', '__pycache__', '*.pyc', 'node_modules'))
         env = os.environ.copy()
-        for key in ('SITE_URL', 'CF_PAGES', 'CF_PAGES_BRANCH', 'PORTFOLIO_PRODUCTION_BRANCH', 'PORTFOLIO_INDEXING'):
+        for key in ('SITE_URL', 'CF_PAGES', 'CF_PAGES_BRANCH', 'PORTFOLIO_PRODUCTION_BRANCH', 'PORTFOLIO_INDEXING', 'GA4_MEASUREMENT_ID'):
             env.pop(key, None)
         env.update(settings)
         for command in (('python3', '-B', 'build_pages.py'), ('python3', '-B', 'check_site.py')):
@@ -70,7 +70,33 @@ def main():
     run_mode('wrong-origin', {
         'SITE_URL': 'https://temporary.pages.dev', 'CF_PAGES': '1', 'CF_PAGES_BRANCH': BRANCH,
     }, False)
+    run_analytics_fixture()
     run_cv_fixture()
+
+
+def run_analytics_fixture():
+    """A configured GA4 ID must never activate analytics on a preview build."""
+    with TemporaryDirectory(prefix='portfolio-analytics-fixture-') as temp:
+        site = Path(temp) / 'site'
+        shutil.copytree(ROOT, site, ignore=shutil.ignore_patterns('.git', 'public', '__pycache__', '*.pyc', 'node_modules'))
+        env = os.environ.copy()
+        env.update({'SITE_URL': ORIGIN, 'CF_PAGES': '1', 'GA4_MEASUREMENT_ID': 'G-TEST123456'})
+        env['CF_PAGES_BRANCH'] = 'feature/preview'
+        result = subprocess.run(('python3', '-B', 'build_pages.py'), cwd=site, env=env, capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        assert not (site / 'public/analytics-consent.js').exists()
+        assert 'analyticsConsent' not in (site / 'public/en/index.html').read_text(encoding='utf-8')
+        env['CF_PAGES_BRANCH'] = BRANCH
+        result = subprocess.run(('python3', '-B', 'build_pages.py'), cwd=site, env=env, capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        assert (site / 'public/analytics-consent.js').is_file()
+        for lang in ('it', 'en', 'fr'):
+            html = (site / f'public/{lang}/index.html').read_text(encoding='utf-8')
+            assert 'analyticsConsent' in html and 'data-measurement-id="G-TEST123456"' in html
+            assert 'https://www.googletagmanager.com/gtag/js' not in html
+        headers = (site / 'public/_headers').read_text(encoding='utf-8')
+        assert 'Content-Security-Policy:' in headers and 'https://www.googletagmanager.com' in headers
+        print('OK: configured analytics is consent-gated and production-only (synthetic ID)')
 
 
 def run_cv_fixture():
@@ -96,7 +122,7 @@ def run_cv_fixture():
         register = site / 'content/documents.json'
         register.write_text(json.dumps(documents), encoding='utf-8')
         env = os.environ.copy()
-        for key in ('SITE_URL', 'CF_PAGES', 'CF_PAGES_BRANCH', 'PORTFOLIO_PRODUCTION_BRANCH', 'PORTFOLIO_INDEXING'):
+        for key in ('SITE_URL', 'CF_PAGES', 'CF_PAGES_BRANCH', 'PORTFOLIO_PRODUCTION_BRANCH', 'PORTFOLIO_INDEXING', 'GA4_MEASUREMENT_ID'):
             env.pop(key, None)
         for command in (('python3', '-B', 'build_pages.py'), ('python3', '-B', 'check_site.py')):
             result = subprocess.run(command, cwd=site, env=env, capture_output=True, text=True)

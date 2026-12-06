@@ -10,7 +10,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 CHROME = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
-OUTPUT = ROOT / 'assets/social/samuel-okotako-og.png'
+OUTPUT = ROOT / 'assets/social/samuel-okotako-data-engineering-portfolio-og.png'
 
 
 def data_url(path, mime):
@@ -20,7 +20,7 @@ def data_url(path, mime):
 def main():
     if not CHROME.is_file():
         raise SystemExit('Google Chrome is required to regenerate the social image')
-    portrait = data_url(ROOT / 'assets/portrait/samuel-okotako.jpg', 'image/jpeg')
+    portrait = data_url(ROOT / 'assets/portrait/samuel-okotako-data-engineer-portrait.jpg', 'image/jpeg')
     display = data_url(ROOT / 'assets/fonts/newsreader-latin-400.woff2', 'font/woff2')
     body = data_url(ROOT / 'assets/fonts/manrope-latin-variable.woff2', 'font/woff2')
     html = f'''<!doctype html><html lang="en"><meta charset="utf-8"><style>

@@ -16,7 +16,7 @@ import base64
 import json
 import re
 import shutil
-from site_config import SITE_URL, INDEXING_ENABLED
+from site_config import SITE_URL, INDEXING_ENABLED, GA4_MEASUREMENT_ID, ANALYTICS_ENABLED
 from site_content import CONTENT, EXTRA, CASE_STUDIES, LANGS
 
 ROOT = Path(__file__).resolve().parent
@@ -72,7 +72,7 @@ FONT_ASSETS = (
     '/assets/fonts/OFL-Newsreader.txt',
     '/assets/fonts/OFL-Manrope.txt',
 )
-SOCIAL_IMAGE = '/assets/social/samuel-okotako-og.png'
+SOCIAL_IMAGE = '/assets/social/samuel-okotako-data-engineering-portfolio-og.png'
 SITE_ASSETS = (*FONT_ASSETS, '/assets/favicon.svg', SOCIAL_IMAGE)
 
 
@@ -93,6 +93,35 @@ def valid_iso_date(value):
         return datetime.fromisoformat(value).date().isoformat() == value
     except ValueError:
         return False
+
+
+def safe_embed_url(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = urlsplit(value)
+        invalid = parsed.scheme != 'https' or parsed.username or parsed.password or parsed.port or parsed.query or parsed.fragment
+    except ValueError:
+        return False
+    if invalid:
+        return False
+    return bool((parsed.hostname == 'www.youtube-nocookie.com' and re.fullmatch(r'/embed/[A-Za-z0-9_-]{11}', parsed.path))
+                or (parsed.hostname == 'player.vimeo.com' and re.fullmatch(r'/video/[0-9]+', parsed.path)))
+
+
+def safe_article_href(value):
+    if not isinstance(value, str) or not value or len(value) > 2048 or '\\' in value or any(ord(char) < 32 for char in value):
+        return False
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme == 'https':
+        return bool(parsed.hostname) and not parsed.username and not parsed.password and port in (None, 443)
+    if parsed.scheme == 'mailto':
+        return bool(re.fullmatch(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', parsed.path)) and not parsed.query and not parsed.fragment
+    return parsed.scheme == '' and parsed.netloc == '' and value.startswith('/') and not value.startswith('//')
 
 
 def validate():
@@ -137,6 +166,10 @@ def validate():
                 raise ValueError(f'Invalid visual for {item["id"]}')
             if item.get('detail') == 'published' and (not isinstance(visual.get('steps'), list) or len(visual['steps']) < 2):
                 raise ValueError(f'Missing documented process for {item["id"]}')
+            if visual['kind'] == 'flow' and item.get('detail') != 'published':
+                labels = visual.get('labels') or {}
+                if not all(isinstance(labels.get(lang), list) and len(labels[lang]) == len(visual.get('steps', [])) for lang in LANGS):
+                    raise ValueError(f'Missing localized process labels for {item["id"]}')
             if visual['kind'] == 'screenshot':
                 media = visual.get('media') or {}
                 rights = media.get('rights') or {}
@@ -150,7 +183,9 @@ def validate():
                     media_file(source)
         if item.get('github'):
             link = urlsplit(item['github'])
-            if link.scheme != 'https' or link.netloc != 'github.com' or len(link.path.strip('/').split('/')) < 2:
+            if (link.scheme != 'https' or link.netloc != 'github.com'
+                    or not re.fullmatch(r'/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/?', link.path)
+                    or link.query or link.fragment):
                 raise ValueError(f'Project {item["id"]} needs a valid public GitHub repository URL')
         for lang in LANGS:
             if item.get('detail') == 'published':
@@ -226,9 +261,8 @@ def validate():
         if item['kind'] in ('video','embed') and not media.get('poster'):
             raise ValueError(f'Video/embed {item["slug"]} needs a poster')
         if item['kind'] == 'embed':
-            parsed = urlsplit(media.get('url',''))
-            if parsed.scheme != 'https' or not parsed.netloc:
-                raise ValueError(f'Embed {item["slug"]} needs an HTTPS URL')
+            if not safe_embed_url(media.get('url')):
+                raise ValueError(f'Embed {item["slug"]} needs a supported HTTPS player URL')
     if len({item['slug'] for item in MOMENTS}) != len(MOMENTS):
         raise ValueError('Duplicate moment slug')
     for item in MOMENTS:
@@ -333,7 +367,7 @@ def early_theme():
 def structured_person():
     return {'@type': 'Person', '@id': absolute('/#samuel-okotako'),
             'name': 'Samuel Okotako', 'url': absolute('/en/about/'),
-            'image': absolute('/assets/portrait/samuel-okotako.jpg'),
+            'image': absolute('/assets/portrait/samuel-okotako-data-engineer-portrait.jpg'),
             'sameAs': [GITHUB_URL, LINKEDIN_URL]}
 
 
@@ -495,6 +529,8 @@ def shell(lang, route, body, title, description, *, not_found=False, seo_noindex
     nav = navigation(lang, route if route in routes() and not not_found else None)
     contact_script = f'<script src="{asset_prefix}contact-form.js" defer></script>' if route == 'contact' else ''
     quick_script = f'<script src="{asset_prefix}quick-actions.js" defer></script>' if route == 'home' and not not_found else ''
+    analytics_active = ANALYTICS_ENABLED and not not_found and not seo_noindex
+    analytics_script = '<script src="/analytics-consent.js" defer></script>' if analytics_active else ''
     project_current = ' aria-current="page"' if route == 'projects' and not not_found else ''
     contact_current = ' aria-current="page"' if route == 'contact' and not not_found else ''
     header = f'''<header class="site-header"><div class="container header-inner">
@@ -502,7 +538,7 @@ def shell(lang, route, body, title, description, *, not_found=False, seo_noindex
 <nav class="header-primary" aria-label="{h(c['nav_label'])}"><a href="{path(lang,'projects')}"{project_current}>{h(c['nav'][2])}</a><a href="{path(lang,'contact')}"{contact_current}>{h(c['nav'][4])}</a></nav>
 <div class="header-tools"><button class="search-open" id="searchOpen" type="button" aria-haspopup="dialog" aria-controls="commandPalette" aria-label="{h(c['search_label'])}">{icon('search')}<span class="visually-hidden">{h(c['search_label'])}</span></button>{language_switch(lang, route if route in routes() else 'home', current=not not_found, slug_value=slug_value)}{theme_control(c)}<details class="nav-panel" id="navPanel"><summary aria-label="{h(c['menu_label'])}">{icon('menu')}<span>{h(c['menu_label'])}</span></summary><nav aria-label="{h(c['nav_label'])}">{nav}</nav></details></div>
 </div></header>'''
-    search_dialog = f'''<dialog class="command-palette" id="commandPalette" aria-labelledby="searchTitle" data-index="/search-index/{lang}.json" data-empty="{h(c['search_empty'])}" data-unavailable="{h(c['search_unavailable'])}" data-count-one="{h(c['search_count_one'])}" data-count-many="{h(c['search_count_many'])}"><div class="command-palette__head"><div><p class="eyebrow">{h(c['search_kicker'])}</p><h2 id="searchTitle">{h(c['search_label'])}</h2></div><button id="searchClose" type="button" aria-label="{h(c['search_close'])}">×</button></div><label class="command-palette__label" for="siteSearch">{h(c['search_hint'])}</label><input id="siteSearch" type="search" autocomplete="off" aria-controls="searchResults" placeholder="{h(c['search_placeholder'])}"><p id="searchStatus" class="command-palette__status" role="status" aria-live="polite"></p><ul id="searchResults" class="command-palette__results"></ul><p class="command-palette__keys">↑ ↓ · Enter · Esc</p></dialog>'''
+    search_dialog = f'''<dialog class="command-palette" id="commandPalette" aria-labelledby="searchTitle" data-index="/search-index/{lang}.json" data-empty="{h(c['search_empty'])}" data-unavailable="{h(c['search_unavailable'])}" data-count-one="{h(c['search_count_one'])}" data-count-many="{h(c['search_count_many'])}"><div class="command-palette__head"><div><p class="eyebrow">{h(c['search_kicker'])}</p><h2 id="searchTitle">{h(c['search_label'])}</h2></div><button id="searchClose" type="button" aria-label="{h(c['search_close'])}">×</button></div><label class="command-palette__label" for="siteSearch">{h(c['search_hint'])}</label><input id="siteSearch" type="search" maxlength="120" autocomplete="off" aria-controls="searchResults" placeholder="{h(c['search_placeholder'])}"><p id="searchStatus" class="command-palette__status" role="status" aria-live="polite"></p><ul id="searchResults" class="command-palette__results"></ul><p class="command-palette__keys">↑ ↓ · Enter · Esc</p></dialog>'''
     quick_dialog = ''
     if quick_script:
         quick_dialog = f'''<dialog class="quick-dialog" id="quickDialog" aria-labelledby="quickTitle"><div class="quick-dialog__head"><h2 id="quickTitle">{h(c['quick_title'])}</h2><button id="quickClose" type="button" aria-label="{h(c['quick_close'])}">×</button></div><p id="quickContext"></p><div class="quick-dialog__links"><a id="quickCase" href="{path(lang,'projects')}">{h(c['quick_case'])} ↗</a><a id="quickGithub" href="{GITHUB_URL}" target="_blank" rel="noopener noreferrer" hidden>{h(c['quick_github'])} ↗</a><button id="quickCopy" type="button">{h(c['quick_copy'])}</button></div><p id="quickStatus" role="status" aria-live="polite" data-success="{h(c['quick_copied'])}" data-error="{h(c['quick_copy_error'])}"></p></dialog>'''
@@ -511,7 +547,9 @@ def shell(lang, route, body, title, description, *, not_found=False, seo_noindex
     help_section = f'''<aside class="site-help" aria-labelledby="siteHelpTitle"><div class="container site-help__inner"><div><p class="eyebrow">{h(c['help_label'])}</p><h2 id="siteHelpTitle">{h(c['help_title'])}</h2></div><nav aria-label="{h(c['help_label'])}"><a href="{path(lang,'contact')}">{icon('contact')}{h(c['help_contact'])}</a>{resume_link}<a href="{path(lang,'projects')}">{icon('projects')}{h(c['help_projects'])}</a><a href="{path(lang,'experience')}">{icon('experience')}{h(c['help_experience'])}</a><a href="mailto:{h(CONTACT_EMAIL)}?subject={quote('Portfolio website issue')}">{icon('contact')}{h(c['help_issue'])}</a></nav></div></aside>'''
     year = datetime.now(timezone.utc).year
     writing_link = f'<a href="{path(lang,"writing")}">{h(EXTRA[lang]["writing_nav"])}</a>' if any(lang in item['languages'] for item in ARTICLES) else ''
-    footer = f'''<footer class="site-footer"><div class="container footer-inner"><div class="footer-identity"><strong>Samuel Okotako</strong><span>{h(c['hero_role'])}</span></div><nav aria-label="{h(c['footer_nav_label'])}"><a href="{path(lang,'projects')}">{h(c['nav'][2])}</a>{writing_link}<a href="{path(lang,'contact')}">{h(c['nav'][4])}</a></nav><div class="footer-social"><a href="{GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="{LINKEDIN_URL}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></div><div class="container footer-bottom"><span>© <span data-current-year>{year}</span> Samuel Okotako · {h(c['footer_rights'])}</span><a href="#main">{h(c['footer_top'])} ↑</a></div></footer>'''
+    analytics_preferences = f'<button type="button" class="analytics-preferences" id="analyticsPreferences" hidden>{h(c["analytics_preferences"])}</button>' if analytics_active else ''
+    analytics_panel = f'''<section class="analytics-consent" id="analyticsConsent" data-measurement-id="{h(GA4_MEASUREMENT_ID)}" aria-labelledby="analyticsTitle" hidden><h2 id="analyticsTitle">{h(c['analytics_title'])}</h2><p>{h(c['analytics_notice'])} <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">{h(c['analytics_privacy'])}</a></p><div class="analytics-consent__actions"><button type="button" id="analyticsReject">{h(c['analytics_reject'])}</button><button type="button" id="analyticsAccept">{h(c['analytics_accept'])}</button></div></section>''' if analytics_active else ''
+    footer = f'''<footer class="site-footer"><div class="container footer-inner"><div class="footer-identity"><strong>Samuel Okotako</strong><span>{h(c['hero_role'])}</span></div><nav aria-label="{h(c['footer_nav_label'])}"><a href="{path(lang,'projects')}">{h(c['nav'][2])}</a>{writing_link}<a href="{path(lang,'contact')}">{h(c['nav'][4])}</a></nav><div class="footer-social"><a href="{GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="{LINKEDIN_URL}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></div><div class="container footer-bottom"><span>© <span data-current-year>{year}</span> Samuel Okotako · {h(c['footer_rights'])}</span>{analytics_preferences}<a href="#main">{h(c['footer_top'])} ↑</a></div></footer>'''
     return f'''<!doctype html>
 <html lang="{lang}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{h(title)}</title>
@@ -520,13 +558,13 @@ def shell(lang, route, body, title, description, *, not_found=False, seo_noindex
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/newsreader-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/manrope-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{asset_prefix}style.css"><script src="{asset_prefix}script.js" defer></script><script src="{asset_prefix}site-search.js" defer></script>{contact_script}{quick_script}
+  <link rel="stylesheet" href="{asset_prefix}style.css"><script src="{asset_prefix}script.js" defer></script><script src="{asset_prefix}site-search.js" defer></script>{contact_script}{quick_script}{analytics_script}
 </head>
 <body data-page="{h(route)}">
 <a class="skip-link" href="#main">{h(c['skip'])}</a>
 {header}
 <main id="main">{body}</main>
-{help_section}{footer}{search_dialog}{quick_dialog}
+{help_section}{footer}{search_dialog}{quick_dialog}{analytics_panel}
 </body></html>'''
 
 
@@ -639,8 +677,11 @@ def about(lang):
 
 
 def process_diagram(item, lang, compact=False):
-    case = CASE_STUDIES[lang][item['id']]
-    steps = ''.join(f'<li><span class="process-diagram__number">{index:02d}</span><span>{h(label)}</span></li>' for index, label in enumerate(case['diagram_steps'], 1))
+    case = CASE_STUDIES[lang].get(item['id'])
+    if not case and not compact:
+        raise ValueError(f'No detailed case study for {item["id"]}')
+    labels = case['diagram_steps'] if case else PROJECT_VISUALS[item['id']]['labels'][lang]
+    steps = ''.join(f'<li><span class="process-diagram__number">{index:02d}</span><span>{h(label)}</span></li>' for index, label in enumerate(labels, 1))
     title = '' if compact else f'<h3>{h(case["diagram_title"])}</h3>'
     note = '' if compact else f'<figcaption>{h(case["diagram_note"])}</figcaption>'
     return f'<figure class="process-diagram{" process-diagram--compact" if compact else ""}">{title}<ol>{steps}</ol>{note}</figure>'
@@ -658,8 +699,12 @@ def project_image(item, lang, compact=False):
 def project_card(item, lang, lead=False):
     c = CONTENT[lang]; p = item['translations'][lang]; project_id = slug(item['id'])
     visual = PROJECT_VISUALS[project_id]
-    url = path(lang, 'projects', project_id) if item.get('detail') == 'published' else f'{path(lang,"experience")}#education'
-    cta = EXTRA[lang]['case_cta'] if item.get('detail') == 'published' else c['education_link']
+    if item.get('detail') == 'published':
+        url, cta, link_attrs = path(lang, 'projects', project_id), EXTRA[lang]['case_cta'], ''
+    elif item.get('github'):
+        url, cta, link_attrs = item['github'], EXTRA[lang]['case_repository'], ' target="_blank" rel="noopener noreferrer"'
+    else:
+        url, cta, link_attrs = f'{path(lang,"experience")}#education', c['education_link'], ''
     if visual['kind'] == 'screenshot':
         visual_markup = project_image(item, lang, True)
     elif visual['kind'] == 'flow':
@@ -671,7 +716,7 @@ def project_card(item, lang, lead=False):
         labels = [('field_context','context'),('field_problem','problem'),('field_approach','approach'),('field_outcome','outcome'),('field_tech','tech')]
         rows = ''.join(f'<div><dt>{h(c[label])}</dt><dd>{h(p[key])}</dd></div>' for label,key in labels)
         details = f'<details class="project-details"><summary>{h(c["details"])}<span aria-hidden="true">＋</span></summary><dl>{rows}</dl></details>'
-    return f'''<article class="project-card{" project-card--lead" if lead else ""}" id="project-{project_id}" data-category="{h(item['category'])}"><div class="project-card__copy"><div class="project-card__top"><span class="project-index">{h(item['number'])} / {len(PROJECTS):02d}</span><span class="project-category">{h(p['type'])}</span></div><h2><a href="{url}">{h(p['name'])}</a></h2><p class="project-teaser">{h(p['teaser'])}</p><dl class="project-card__summary"><div><dt>{h(c['field_problem'])}</dt><dd>{h(p['problem'])}</dd></div><div><dt>{h(c['field_approach'])}</dt><dd>{h(p['approach'])}</dd></div></dl><p class="tech-line">{h(p['tech'])}</p><a class="project-link" href="{url}">{h(cta)} <span aria-hidden="true">↗</span></a></div>{visual_markup}{details}</article>'''
+    return f'''<article class="project-card{" project-card--lead" if lead else ""}" id="project-{project_id}" data-category="{h(item['category'])}"><div class="project-card__copy"><div class="project-card__top"><span class="project-index">{h(item['number'])} / {len(PROJECTS):02d}</span><span class="project-category">{h(p['type'])}</span></div><h2><a href="{h(url)}"{link_attrs}>{h(p['name'])}</a></h2><p class="project-teaser">{h(p['teaser'])}</p><dl class="project-card__summary"><div><dt>{h(c['field_problem'])}</dt><dd>{h(p['problem'])}</dd></div><div><dt>{h(c['field_approach'])}</dt><dd>{h(p['approach'])}</dd></div></dl><p class="tech-line">{h(p['tech'])}</p><a class="project-link" href="{h(url)}"{link_attrs}>{h(cta)} <span aria-hidden="true">↗</span></a></div>{visual_markup}{details}</article>'''
 
 
 def projects(lang):
@@ -762,8 +807,7 @@ def article_body(item, lang):
                 if len(attrs) != 1 or attrs[0][0] != 'href':
                     raise ValueError('Article links need only an href attribute')
                 href = attrs[0][1] or ''
-                parsed = urlsplit(href)
-                if not ((parsed.scheme == 'https' and parsed.netloc) or (href.startswith('/') and not href.startswith('//')) or (parsed.scheme == 'mailto' and parsed.path)):
+                if not safe_article_href(href):
                     raise ValueError('Article link must be HTTPS, local or mailto')
                 self.parts.append(f'<a href="{h(href)}" rel="noopener noreferrer">')
             elif attrs:
@@ -798,7 +842,7 @@ def writing(lang):
     c=EXTRA[lang]
     localized=[item for item in ARTICLES if lang in item['languages']]
     links=''.join(f'<article class="listing-card" data-article-card data-search="{h(" ".join((item["translations"][lang]["title"], item["translations"][lang]["description"], *item["categories"], *item.get("tags", []))))}"><time datetime="{h(article_date(item, lang))}">{h(article_date(item, lang))}</time><h2><a href="{path(lang,"writing",item["slug"])}">{h(item["translations"][lang]["title"])}</a></h2><p>{h(item["translations"][lang]["description"])}</p><span>{h(", ".join(item["categories"]))}</span></article>' for item in localized)
-    search=f'<label class="writing-search">{h(c["writing_search"])}<input type="search" id="writingSearch" autocomplete="off" aria-controls="writingResults"></label><p class="visually-hidden" id="writingSearchStatus" role="status" aria-live="polite"></p>' if localized else ''
+    search=f'<label class="writing-search">{h(c["writing_search"])}<input type="search" id="writingSearch" maxlength="120" autocomplete="off" aria-controls="writingResults"></label><p class="visually-hidden" id="writingSearchStatus" role="status" aria-live="polite"></p>' if localized else ''
     listing=f'<div class="listing-grid" id="writingResults">{links}</div>' if localized else f'<p class="page-lead">{h(c["writing_empty"])}</p>'
     body=f'<section class="section inner-page listing-page"><div class="container"><p class="eyebrow">{h(c["writing_nav"])}</p><h1>{h(c["writing_title"])}</h1><p class="page-lead">{h(c["writing_intro"])}</p>{search}{listing}</div></section>'
     if localized:
@@ -956,7 +1000,7 @@ def save(local_path, markup):
 
 
 def write_security_headers():
-    """Cloudflare Pages static response headers; CSP is intentionally report-only."""
+    """Cloudflare Pages static response headers with an enforced CSP."""
     inline_scripts = set()
     for file in OUTPUT.rglob('*.html'):
         markup = file.read_text(encoding='utf-8')
@@ -969,21 +1013,23 @@ def write_security_headers():
             inline_scripts.add(f"'sha256-{digest}'")
     frame_hosts = sorted({f'{urlsplit(item["media"]["url"]).scheme}://{urlsplit(item["media"]["url"]).netloc}'
                           for item in GALLERIES if item['kind'] == 'embed'})
+    analytics_script_host = ' https://www.googletagmanager.com' if ANALYTICS_ENABLED else ''
+    analytics_collect_hosts = ' https://www.google-analytics.com https://region1.google-analytics.com' if ANALYTICS_ENABLED else ''
     directives = ["default-src 'self'", "base-uri 'none'", "object-src 'none'",
-                  "script-src 'self' " + ' '.join(sorted(inline_scripts)),
-                  "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
-                  "connect-src 'self' https://formspree.io", "media-src 'self'",
+                  "script-src 'self'" + analytics_script_host + ' ' + ' '.join(sorted(inline_scripts)),
+                  "style-src 'self'", "img-src 'self' data:" + analytics_collect_hosts, "font-src 'self'",
+                  "connect-src 'self' https://formspree.io" + analytics_collect_hosts, "media-src 'self'",
                   "frame-src " + (' '.join(frame_hosts) if frame_hosts else "'none'"),
                   "form-action 'self' https://formspree.io", "frame-ancestors 'none'"]
     csp = '; '.join(directives)
-    if len('  Content-Security-Policy-Report-Only: ' + csp) > 2000:
+    if len('  Content-Security-Policy: ' + csp) > 2000:
         raise ValueError('CSP header exceeds the Cloudflare Pages line limit')
     lines = ['/*', '  X-Content-Type-Options: nosniff',
              '  Referrer-Policy: strict-origin-when-cross-origin',
              '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
              '  X-Frame-Options: DENY',
              '  Strict-Transport-Security: max-age=31536000',
-             f'  Content-Security-Policy-Report-Only: {csp}']
+             f'  Content-Security-Policy: {csp}']
     if not INDEXING_ENABLED:
         lines.append('  X-Robots-Tag: noindex')
     save(Path('_headers'), '\n'.join(lines) + '\n')
@@ -1017,6 +1063,7 @@ def read_redirects():
     source = ROOT / '_redirects'
     if not source.exists():
         return None
+    published_paths = set(sitemap_paths()) | set(published_media_sources())
     rules = []
     for raw in source.read_text(encoding='utf-8').splitlines():
         line = raw.strip()
@@ -1030,9 +1077,9 @@ def read_redirects():
             raise ValueError(f'Only exact local paths are allowed in _redirects: {raw}')
         if old == new:
             raise ValueError(f'Redirect to self: {raw}')
-        if old in sitemap_paths():
+        if old in published_paths:
             raise ValueError(f'Redirect source is still a published route: {raw}')
-        if new.split('#',1)[0] not in sitemap_paths():
+        if new.split('#',1)[0] not in published_paths:
             raise ValueError(f'Redirect destination is not a published route: {raw}')
         rules.append((old,new))
     if not rules:
@@ -1065,6 +1112,8 @@ def main():
     shutil.copy2(ROOT / 'quick-actions.js', OUTPUT / 'quick-actions.js')
     shutil.copy2(ROOT / 'contact-form.js', OUTPUT / 'contact-form.js')
     shutil.copy2(ROOT / 'writing-search.js', OUTPUT / 'writing-search.js')
+    if ANALYTICS_ENABLED:
+        shutil.copy2(ROOT / 'analytics-consent.js', OUTPUT / 'analytics-consent.js')
     if redirects:
         shutil.copy2(redirects, OUTPUT / '_redirects')
     builders={'home':home,'about':about,'projects':projects,'experience':experience,'contact':contact,'writing':writing,'gallery':gallery,'moments':moments,'initiatives':initiatives}

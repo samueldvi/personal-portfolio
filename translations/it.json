@@ -91,6 +91,10 @@
         "Data Engineering"
       ],
       [
+        "backend-cloud",
+        "Backend e cloud"
+      ],
+      [
         "machine-learning",
         "Machine Learning"
       ],
@@ -175,6 +179,12 @@
     "form_privacy": "Nome, email, motivo e messaggio vengono inviati a Formspree e conservati nel relativo account per gestire la tua richiesta e risponderti. Questo sito non salva il messaggio nel browser né lo invia ad analytics. Evita dati sensibili.",
     "form_privacy_link": "Informativa privacy di Formspree.",
     "form_privacy_tail": "Formspree può trattare dati anche fuori dall’UE.",
+    "analytics_title": "Statistiche del sito",
+    "analytics_notice": "Con il tuo consenso, Google Analytics misura le visualizzazioni delle pagine e può usare cookie. Il modulo contatti resta separato. Google può trattare dati fuori dall’UE.",
+    "analytics_privacy": "Privacy di Google",
+    "analytics_accept": "Consenti",
+    "analytics_reject": "Rifiuta",
+    "analytics_preferences": "Preferenze statistiche",
     "form_error_http": "Il servizio ha risposto con un errore. Riprova più tardi.",
     "form_error_honeypot": "Il controllo antispam ha bloccato l’invio. Ricarica la pagina e riprova.",
     "home_unict_intro": "Laurea triennale in Informatica (L-31), in corso.",

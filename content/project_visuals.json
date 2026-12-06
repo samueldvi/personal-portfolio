@@ -9,8 +9,8 @@
     "steps": ["synthetic_csv", "raw_manifest", "dbt_models", "marts_tests", "streamlit"],
     "evidence": "implemented_synthetic",
     "media": {
-      "src": "/assets/projects/ecommerce-dashboard.png",
-      "webp_srcset": "/assets/projects/ecommerce-dashboard-720.webp 720w, /assets/projects/ecommerce-dashboard-1440.webp 1440w",
+      "src": "/assets/projects/ecommerce-data-pipeline-streamlit-dashboard.png",
+      "webp_srcset": "/assets/projects/ecommerce-data-pipeline-streamlit-dashboard-720.webp 720w, /assets/projects/ecommerce-data-pipeline-streamlit-dashboard-1440.webp 1440w",
       "width": 1440,
       "height": 990,
       "license_file": "/assets/projects/ecommerce-LICENSE.txt",
@@ -35,5 +35,15 @@
   "radar": {
     "kind": "concept",
     "evidence": "author_description_only"
+  },
+  "bike-sharing": {
+    "kind": "flow",
+    "steps": ["api", "use_cases", "domain_rules", "memory_store"],
+    "evidence": "source_code",
+    "labels": {
+      "it": ["API FastAPI", "Casi d’uso", "Regole di dominio", "Dati in memoria"],
+      "en": ["FastAPI API", "Use cases", "Domain rules", "In-memory state"],
+      "fr": ["API FastAPI", "Cas d’usage", "Règles métier", "État en mémoire"]
+    }
   }
 }

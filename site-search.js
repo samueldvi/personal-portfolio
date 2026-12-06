@@ -2,8 +2,12 @@
 (function () {
   const normalize = (value) => String(value || '').normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim();
+  const isSafeSearchUrl = (value, language) => {
+    const match = typeof value === 'string' && value.match(/^\/(it|en|fr)\/(?:[a-z0-9-]+\/)*(?:#[a-z0-9-]+)?$/);
+    return !!match && match[1] === language;
+  };
   const findResults = (entries, query) => {
-    const words = normalize(query).split(/\s+/).filter(Boolean);
+    const words = normalize(query).slice(0, 120).split(/\s+/).filter(Boolean);
     if (!words.length) return entries.slice(0, 12);
     return entries.map((entry) => {
       const title = normalize(entry.title);
@@ -13,7 +17,7 @@
     }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 12).map((match) => match.entry);
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = {normalize, findResults};
+  if (typeof module !== 'undefined' && module.exports) module.exports = {normalize, findResults, isSafeSearchUrl};
   if (typeof document === 'undefined') return;
 
   const dialog = document.getElementById('commandPalette');
@@ -32,7 +36,7 @@
     const language = document.documentElement.lang;
     list.replaceChildren();
     results.forEach((entry) => {
-      if (!entry.url.startsWith(`/${language}/`)) return;
+      if (!isSafeSearchUrl(entry.url, language)) return;
       const row = document.createElement('li');
       const link = document.createElement('a');
       const kind = document.createElement('small');
