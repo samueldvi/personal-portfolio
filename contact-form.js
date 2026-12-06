@@ -3,6 +3,8 @@
   'use strict';
 
   const fieldNames = ['name', 'email', 'reason', 'message'];
+  const maxLengths = { name: 120, email: 254, message: 10000 };
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 
   function setupContactForm(form, fetchRequest, FormDataType) {
     if (!form || typeof fetchRequest !== 'function' || typeof FormDataType !== 'function') return null;
@@ -12,6 +14,7 @@
     const button = form.querySelector('[type="submit"]');
     const honeypot = form.elements.namedItem('_gotcha');
     if (Object.values(fields).some((field) => !field) || Object.values(errors).some((error) => !error) || !status || !button || !honeypot) return null;
+    const allowedReasons = new Set(Array.from(fields.reason.options || [], (option) => option.value).filter(Boolean));
 
     // Keep native HTML5 validation active before the submit event.
     honeypot.value = ''; // Clear values restored by browser autofill or page history.
@@ -41,6 +44,9 @@
         const field = fields[name];
         let errorKey = null;
         if (!field.value.trim()) errorKey = 'errorRequired';
+        else if (maxLengths[name] && field.value.length > maxLengths[name]) errorKey = 'errorInvalid';
+        else if (name === 'reason' && !allowedReasons.has(field.value)) errorKey = 'errorInvalid';
+        else if (name === 'email' && !emailPattern.test(field.value)) errorKey = 'errorEmail';
         else if (!field.checkValidity()) {
           errorKey = name === 'email' && field.validity.typeMismatch ? 'errorEmail' : 'errorInvalid';
         }
@@ -57,6 +63,7 @@
         event.preventDefault();
         return;
       }
+      fields.email.value = fields.email.value.trim();
       let data;
       try {
         data = new FormDataType(form);
@@ -137,6 +144,7 @@
       setStatus('errorValidation', 'error');
     }, true);
     form.addEventListener('submit', handleSubmit);
+    fields.email.addEventListener('blur', () => { fields.email.value = fields.email.value.trim(); });
     form.addEventListener('input', (event) => {
       const name = event.target && event.target.name;
       if (fieldNames.includes(name)) {

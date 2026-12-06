@@ -98,11 +98,18 @@ def check():
     headers = (PUBLIC / '_headers').read_text(encoding='utf-8')
     assert headers.startswith('/*\n') and 'X-Content-Type-Options: nosniff' in headers
     assert 'X-Frame-Options: DENY' in headers and 'frame-ancestors \'none\'' in headers
-    assert 'Content-Security-Policy-Report-Only:' in headers and 'Content-Security-Policy:' not in headers
+    assert 'Content-Security-Policy:' in headers and 'Content-Security-Policy-Report-Only:' not in headers
     assert 'connect-src \'self\' https://formspree.io' in headers and 'form-action \'self\' https://formspree.io' in headers
     assert 'unsafe-inline' not in headers and 'includeSubDomains' not in headers and 'preload' not in headers
     assert ('X-Robots-Tag: noindex' in headers) == (not INDEXING_ENABLED), 'Preview header index state'
     assert all(len(line) <= 2000 for line in headers.splitlines()), 'Cloudflare header line exceeds limit'
+    bike = next((item for item in PROJECTS if item['id'] == 'bike-sharing'), None)
+    if bike:
+        for language in LANGS:
+            listing = (PUBLIC / language / 'projects/index.html').read_text(encoding='utf-8')
+            assert 'id="project-bike-sharing" data-category="backend-cloud"' in listing
+            assert f'href="{bike["github"]}" target="_blank" rel="noopener noreferrer"' in listing
+            assert '/v1/bikes-in-use' in listing and '/v1/list' not in listing
     expected = [PUBLIC / 'index.html', PUBLIC / '404.html']
     expected += [PUBLIC / lang / '404.html' for lang in LANGS]
     expected += [PUBLIC / lang / route / 'index.html' for lang in LANGS for route in ROUTES]
@@ -183,7 +190,7 @@ def check():
             assert 'id="architecture"' in detail and '<ol>' in detail and 'case-jump' in detail and 'case-next' in detail, f'Case navigation or process missing: {lang}/{project["id"]}'
             assert 'case-section--architecture' in detail, f'Missing architecture: {lang}/{project["id"]}'
             if project['id'] == 'dbt':
-                assert 'case-visual-break' in detail and 'ecommerce-dashboard-720.webp' in detail, f'Missing authentic screenshot: {lang}/{project["id"]}'
+                assert 'case-visual-break' in detail and 'ecommerce-data-pipeline-streamlit-dashboard-720.webp' in detail, f'Missing authentic screenshot: {lang}/{project["id"]}'
         for draft in (item['id'] for item in ALL_PROJECTS if item.get('detail') != 'published'):
             assert not (PUBLIC / lang / 'projects' / draft).exists(), f'Draft case study published: {lang}/{draft}'
         project_index = (PUBLIC / lang / 'projects' / 'index.html').read_text(encoding='utf-8')
@@ -194,7 +201,7 @@ def check():
         for item in PROJECTS:
             assert f'id="project-{item["id"]}"' in project_index, f'Published card missing: {lang}/{item["id"]}'
             assert f'data-category="{item["category"]}"' in project_index, f'Project category missing: {lang}/{item["id"]}'
-        for source in ('ecommerce-dashboard.png', 'ecommerce-dashboard-720.webp', 'ecommerce-dashboard-1440.webp', 'ecommerce-LICENSE.txt'):
+        for source in ('ecommerce-data-pipeline-streamlit-dashboard.png', 'ecommerce-data-pipeline-streamlit-dashboard-720.webp', 'ecommerce-data-pipeline-streamlit-dashboard-1440.webp', 'ecommerce-LICENSE.txt'):
             assert (PUBLIC / 'assets' / 'projects' / source).is_file(), f'Missing licensed dashboard asset: {source}'
         for item in ALL_PROJECTS:
             if item.get('status') == 'draft':

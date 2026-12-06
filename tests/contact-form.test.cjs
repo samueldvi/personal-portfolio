@@ -20,17 +20,20 @@ function fixture(lang = 'en', values = {}) {
   function field(name, value = '') {
     const attrs = {};
     return {
-      name, value, attrs, validity: { typeMismatch: false }, focused: false,
+      name, value, attrs, validity: { typeMismatch: false }, focused: false, listeners: {},
       setAttribute(key, val) { attrs[key] = val; },
       removeAttribute(key) { delete attrs[key]; },
       focus() { this.focused = true; },
+      addEventListener(name, handler) { this.listeners[name] = handler; },
       checkValidity() {
         this.validity.typeMismatch = name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.value);
-        return !this.validity.typeMismatch && this.value.length <= (name === 'message' ? 10000 : 254);
+        const max = { name: 120, email: 254, message: 10000 }[name];
+        return !this.validity.typeMismatch && (!max || this.value.length <= max);
       }
     };
   }
   const fields = Object.fromEntries(names.map((name) => [name, field(name, values[name] || '')]));
+  fields.reason.options = ['', 'project', 'collaboration', 'question', 'other'].map((value) => ({ value }));
   fields._gotcha = field('_gotcha', values._gotcha || '');
   const errors = Object.fromEntries(names.map((name) => [name, { textContent: '' }]));
   const status = { textContent: '', dataset: {} };
@@ -234,4 +237,47 @@ test('redirected HTTP 200 is not shown as successful submission', async () => {
   await controller.handleSubmit(f.submitEvent);
   assert.equal(f.status.textContent, f.copy.form_error_http);
   assert.equal(f.form.wasReset, undefined);
+});
+
+for (const [label, overrides, key] of [
+  ['overlong name', { name: 'N'.repeat(121) }, 'form_error_invalid'],
+  ['overlong message', { message: 'x'.repeat(10001) }, 'form_error_invalid'],
+  ['unknown reason', { reason: '<script>' }, 'form_error_invalid'],
+  ['malformed email', { email: 'person@@example.com' }, 'form_error_email'],
+  ['overlong email', { email: `${'a'.repeat(245)}@example.com` }, 'form_error_invalid']
+]) {
+  test(`${label} stays local and receives an accessible field error`, async () => {
+    const f = fixture('en', { name: 'Ana', email: 'ana@example.com', reason: 'project', message: 'Hello', ...overrides });
+    let calls = 0;
+    const controller = setupContactForm(f.form, async () => { calls += 1; }, f.FakeFormData);
+    await controller.handleSubmit(f.submitEvent);
+    const field = Object.keys(overrides)[0];
+    assert.equal(calls, 0);
+    assert.equal(f.fields[field].attrs['aria-invalid'], 'true');
+    assert.equal(f.errors[field].textContent, f.copy[key]);
+    assert.equal(f.status.textContent, f.copy.form_error_validation);
+  });
+}
+
+test('email whitespace is trimmed before FormData; uncommon valid address and Unicode message remain intact', async () => {
+  const message = 'Bonjour, données à vérifier — 東京 🌿';
+  const f = fixture('fr', { name: 'Ana', email: '  ana+portfolio@example.co.uk  ', reason: 'collaboration', message });
+  let submitted;
+  const controller = setupContactForm(f.form, async (_url, options) => { submitted = options.body.entries; return { ok: true, status: 200 }; }, f.FakeFormData);
+  f.fields.email.listeners.blur();
+  await controller.handleSubmit(f.submitEvent);
+  assert.equal(submitted.email, 'ana+portfolio@example.co.uk');
+  assert.equal(submitted.message, message);
+  assert.equal(f.status.textContent, f.copy.form_success);
+});
+
+test('HTML-like user message is sent as data and never interpreted as a status message', async () => {
+  const message = '<img src=x onerror=alert(1)> & <script>test</script>';
+  const f = fixture('it', { name: 'Ana', email: 'ana@example.com', reason: 'other', message });
+  let submitted;
+  const controller = setupContactForm(f.form, async (_url, options) => { submitted = options.body.entries; return { ok: false, status: 503 }; }, f.FakeFormData);
+  await controller.handleSubmit(f.submitEvent);
+  assert.equal(submitted.message, message);
+  assert.equal(f.status.textContent, f.copy.form_error_http);
+  assert.equal(f.status.textContent.includes(message), false);
 });
