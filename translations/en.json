@@ -91,6 +91,10 @@
         "Data Engineering"
       ],
       [
+        "backend-cloud",
+        "Backend & Cloud Engineering"
+      ],
+      [
         "machine-learning",
         "Machine Learning"
       ],
@@ -175,6 +179,12 @@
     "form_privacy": "Your name, email, reason and message are sent to Formspree and stored in its account so I can handle your request and reply. This site does not save your message in the browser or send it to analytics. Please avoid sensitive information.",
     "form_privacy_link": "Formspree privacy policy.",
     "form_privacy_tail": "Formspree may process data outside the EU.",
+    "analytics_title": "Site analytics",
+    "analytics_notice": "With your consent, Google Analytics measures page views and may use cookies. The contact form remains separate. Google may process data outside the EU.",
+    "analytics_privacy": "Google privacy policy",
+    "analytics_accept": "Allow",
+    "analytics_reject": "Decline",
+    "analytics_preferences": "Analytics preferences",
     "form_error_http": "The service returned an error. Try again later.",
     "form_error_honeypot": "The spam check blocked this submission. Reload the page and try again.",
     "home_unict_intro": "A Computer Science degree (L-31) at the University of Catania, in progress.",

@@ -37,6 +37,6 @@ node --test tests/*.test.cjs
 git diff --check
 ```
 
-The CI repeats the build, route/SEO checks, Python and JavaScript tests, PDF privacy checks and Gitleaks scan. Local and preview builds are `noindex`; only a Cloudflare Pages build of `main` with `SITE_URL=https://samuelokotako.com` emits canonical, hreflang and sitemap. `_headers` is generated with security headers and a CSP in Report-Only mode.
+The CI repeats the build, route/SEO checks, Python and JavaScript tests, browser layout checks, PDF privacy checks and Gitleaks scan. Local and preview builds are `noindex`; only a Cloudflare Pages build of `main` with `SITE_URL=https://samuelokotako.com` emits canonical, hreflang and sitemap. `_headers` is generated with security headers and an enforced CSP. Optional GA4 requires a real `GA4_MEASUREMENT_ID` and visitor consent; it is inactive in previews.
 
 The revised IT/EN/FR CVs are private drafts awaiting owner approval. This branch does not distribute PDFs or show CV download links. The former public PDFs were removed from the current tree because their contacts no longer match the approved public details; their historic Git revisions and the existing production deployment need separate review. See [release gates](docs/RELEASE.md) before publishing replacements.

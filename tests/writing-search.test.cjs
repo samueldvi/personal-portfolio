@@ -45,3 +45,12 @@ test('writing search reports no matches with the localized label', () => {
   assert.deepEqual(page.cards.map(card => card.hidden), [true, true]);
   assert.equal(page.status.textContent, 'Aucun article trouvé');
 });
+
+test('writing search handles accents and long HTML-like queries as data', () => {
+  const page = setup('résultats', 'Aucun article trouvé');
+  page.search('donnees');
+  assert.deepEqual(page.cards.map(card => card.hidden), [true, false]);
+  page.search('<img src=x onerror=alert(1)>'.repeat(100));
+  assert.deepEqual(page.cards.map(card => card.hidden), [true, true]);
+  assert.equal(page.status.textContent, 'Aucun article trouvé');
+});

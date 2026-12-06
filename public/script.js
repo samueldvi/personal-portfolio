@@ -34,7 +34,8 @@
       .map((value) => typeof value === 'string' ? value.split(/[-_]/, 1)[0].toLowerCase() : '')
       .find((value) => supported.has(value));
     const preferred = supported.has(manual) ? manual : browserPreferred || 'en';
-    const suggested = document.querySelector(`[data-language="${preferred}"]`);
+    const suggested = [...document.querySelectorAll('.language-card[data-language]')]
+      .find((link) => link.dataset.language === preferred);
     if (suggested) suggested.classList.add('is-recommended');
     const hint = document.getElementById('languageHint');
     const legacySection = { '#hero':'', '#home':'', '#about':'about/', '#projects':'projects/', '#skills':'about/', '#experience':'experience/', '#education':'experience/', '#contact':'contact/' }[window.location.hash];
@@ -80,8 +81,13 @@
 
   document.querySelectorAll('[data-embed-url]').forEach((button) => {
     button.addEventListener('click', () => {
+      let url;
+      try { url = new URL(button.dataset.embedUrl); } catch (_) { return; }
+      const youtube = url.hostname === 'www.youtube-nocookie.com' && /^\/embed\/[A-Za-z0-9_-]{11}$/.test(url.pathname);
+      const vimeo = url.hostname === 'player.vimeo.com' && /^\/video\/[0-9]+$/.test(url.pathname);
+      if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash || !(youtube || vimeo)) return;
       const frame = document.createElement('iframe');
-      frame.src = button.dataset.embedUrl;
+      frame.src = url.href;
       frame.title = button.dataset.embedTitle;
       frame.width = button.dataset.embedWidth;
       frame.height = button.dataset.embedHeight;
@@ -102,9 +108,14 @@
     let returnFocus = null;
     document.querySelectorAll('[data-moment-open]').forEach((link) => {
       link.addEventListener('click', (event) => {
+        const url = new URL(link.href, location.href);
+        if (url.origin !== location.origin || !/^\/assets\/moments\/[a-zA-Z0-9._/-]+$/.test(url.pathname) || url.search || url.hash) {
+          event.preventDefault();
+          return;
+        }
         event.preventDefault();
         returnFocus = link;
-        momentImage.src = link.href;
+        momentImage.src = url.href;
         momentImage.alt = link.dataset.alt;
         momentTitle.textContent = link.dataset.title;
         momentCaption.textContent = link.dataset.caption;

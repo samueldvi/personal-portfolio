@@ -91,6 +91,10 @@
         "Ingénierie des données"
       ],
       [
+        "backend-cloud",
+        "Backend et cloud"
+      ],
+      [
         "machine-learning",
         "Machine Learning"
       ],
@@ -175,6 +179,12 @@
     "form_privacy": "Votre nom, adresse e-mail, motif et message sont envoyés à Formspree et conservés dans son compte afin de traiter votre demande et vous répondre. Ce site n’enregistre pas le message dans le navigateur et ne l’envoie pas à un service d’analyse. Évitez les données sensibles.",
     "form_privacy_link": "Politique de confidentialité de Formspree.",
     "form_privacy_tail": "Formspree peut traiter des données hors de l’UE.",
+    "analytics_title": "Statistiques du site",
+    "analytics_notice": "Avec votre accord, Google Analytics mesure les vues des pages et peut utiliser des cookies. Le formulaire de contact reste séparé. Google peut traiter des données hors de l’UE.",
+    "analytics_privacy": "Confidentialité chez Google",
+    "analytics_accept": "Autoriser",
+    "analytics_reject": "Refuser",
+    "analytics_preferences": "Préférences statistiques",
     "form_error_http": "Le service a répondu avec une erreur. Réessayez plus tard.",
     "form_error_honeypot": "Le contrôle antispam a bloqué cet envoi. Rechargez la page et réessayez.",
     "home_unict_intro": "Une licence d’informatique (L-31) à l’Université de Catane, en cours.",
