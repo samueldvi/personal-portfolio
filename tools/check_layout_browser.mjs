@@ -211,8 +211,14 @@ try {
   }
 
   await send('Emulation.setScriptExecutionDisabled', { value: true });
+  await navigate('/en/contact/');
+  await send('Emulation.setScriptExecutionDisabled', { value: false });
+  assert(await evaluate(`document.querySelector('.contact-email').getAttribute('href') === 'mailto:samuel.okotako.work@gmail.com'`), 'no-JS contact mailto');
+  await send('Emulation.setScriptExecutionDisabled', { value: true });
   await navigate('/en/');
   await send('Emulation.setScriptExecutionDisabled', { value: false });
+  assert(await evaluate(`document.querySelector('.home-contact__email').getAttribute('href') === 'mailto:samuel.okotako.work@gmail.com'`), 'no-JS homepage mailto');
+  assert(await evaluate(`document.querySelector('.site-help a[href^="mailto:"]') !== null`), 'no-JS help mailto');
   assert(await evaluate(`(() => { const menu=document.querySelector('#navPanel');menu.querySelector('summary').click();return menu.open && menu.querySelectorAll('a').length > 0; })()`), 'no-JS navigation');
   assert(exceptions.length === 0, 'JavaScript exceptions', exceptions);
   console.log(`browser_layout=PASS; routes=${routes.length}; widths=${widths.length}; checks=${checks}; exceptions=0`);

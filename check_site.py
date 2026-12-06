@@ -158,6 +158,7 @@ def check():
         assert all(escape(item['translations'][lang]['home_role']) in home for item in PROJECT_DETAILS[:3]), f'Homepage contributions missing: {lang}'
         assert ('class="home-writing ' in home) == any(lang in item['languages'] for item in ARTICLES), f'Homepage writing state: {lang}'
         assert all(f'href="/{lang}/projects/{item["id"]}/"' in home for item in PROJECT_DETAILS if item['category'] in ('engineering', 'governance')), f'Available case-study link missing: {lang}'
+        assert f'<div class="home-featured__more"><span>{escape(CONTENT[lang]["home_backend_label"])}</span><a class="text-link" href="/{lang}/projects/#project-bike-sharing">Bike-Sharing Platform' in home, f'Bike-Sharing homepage path missing: {lang}'
         assert 'bank-loan-approval-prediction' not in home, f'Unverified ML draft linked from homepage: {lang}'
         cv = {item['language']: item for item in DOCUMENTS if item.get('kind') == 'cv'}
         if cv:
@@ -173,6 +174,7 @@ def check():
         assert CONTENT[lang]['about_fashion_title'] in about and CONTENT[lang]['about_mediation_title'] in about, f'About personal areas missing: {lang}'
         contact = (PUBLIC / lang / 'contact' / 'index.html').read_text(encoding='utf-8')
         assert 'action="https://formspree.io/f/xgaappab"' in contact and 'method="POST"' in contact, f'Formspree action or POST method missing: {lang}'
+        assert f'<option value="hiring">{escape(CONTENT[lang]["form_reason_hiring"])}</option>' in contact, f'Recruiter contact path missing: {lang}'
         assert all(f'name="{name}"' in contact for name in ('name', 'email', 'reason', 'message', '_gotcha')), f'Incomplete contact form: {lang}'
         assert 'contact-form.js' in contact and 'data-form-status' in contact and 'aria-live="polite"' in contact, f'Accessible AJAX form missing: {lang}'
         assert 'https://formspree.io/legal/privacy-policy/' in contact, f'Privacy notice missing: {lang}'
@@ -189,6 +191,8 @@ def check():
             assert 'Big Data NoSQL' not in detail and 'Community Edition' not in detail, f'Internal project wording leaked: {lang}/{project["id"]}'
             assert 'id="architecture"' in detail and '<ol>' in detail and 'case-jump' in detail and 'case-next' in detail, f'Case navigation or process missing: {lang}/{project["id"]}'
             assert 'case-section--architecture' in detail, f'Missing architecture: {lang}/{project["id"]}'
+            if project['id'] in ('governance', 'dbt'):
+                assert f'href="{project["github"]}" target="_blank" rel="noopener noreferrer"' in detail, f'Verified repository link missing: {lang}/{project["id"]}'
             if project['id'] == 'dbt':
                 assert 'case-visual-break' in detail and 'ecommerce-data-pipeline-streamlit-dashboard-720.webp' in detail, f'Missing authentic screenshot: {lang}/{project["id"]}'
         for draft in (item['id'] for item in ALL_PROJECTS if item.get('detail') != 'published'):

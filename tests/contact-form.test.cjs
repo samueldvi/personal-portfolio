@@ -33,7 +33,7 @@ function fixture(lang = 'en', values = {}) {
     };
   }
   const fields = Object.fromEntries(names.map((name) => [name, field(name, values[name] || '')]));
-  fields.reason.options = ['', 'project', 'collaboration', 'question', 'other'].map((value) => ({ value }));
+  fields.reason.options = ['', 'hiring', 'project', 'collaboration', 'question', 'other'].map((value) => ({ value }));
   fields._gotcha = field('_gotcha', values._gotcha || '');
   const errors = Object.fromEntries(names.map((name) => [name, { textContent: '' }]));
   const status = { textContent: '', dataset: {} };
@@ -83,8 +83,8 @@ for (const lang of ['it', 'en', 'fr']) {
   });
 }
 
-test('successful HTTP response resets the form only after it resolves; in-flight submit is ignored', async () => {
-  const f = fixture('en', { name: 'Samuel', email: 'samuel@example.com', reason: 'project', message: 'Hello' });
+test('a recruiter submission resets the form only after a successful HTTP response; in-flight submit is ignored', async () => {
+  const f = fixture('en', { name: 'Samuel', email: 'samuel@example.com', reason: 'hiring', message: 'Hello' });
   let resolveRequest;
   let calls = 0;
   let request;
@@ -105,7 +105,7 @@ test('successful HTTP response resets the form only after it resolves; in-flight
   assert.deepEqual(request.options.headers, { Accept: 'application/json' });
   assert.ok(request.options.body instanceof f.FakeFormData);
   assert.equal(request.options.body.sourceForm, f.form);
-  assert.deepEqual(request.options.body.entries, { name: 'Samuel', email: 'samuel@example.com', reason: 'project', message: 'Hello', _gotcha: '' });
+  assert.deepEqual(request.options.body.entries, { name: 'Samuel', email: 'samuel@example.com', reason: 'hiring', message: 'Hello', _gotcha: '' });
   resolveRequest({ ok: true, status: 200 });
   await Promise.all([first, duplicate]);
   assert.equal(f.form.wasReset, true);
@@ -185,7 +185,12 @@ for (const lang of ['it', 'en', 'fr']) {
     const mailto = [...html.matchAll(/href="mailto:([^"?]+)(?:\?[^"]*)?"/g)].map((match) => match[1]);
     assert.ok(mailto.length >= 1);
     assert.ok(mailto.every((address) => address === email));
-    assert.ok(html.includes(`<a class="contact-email" href="mailto:${email}">${email}</a>`));
+    assert.ok(html.includes(`<!--email_off--><a class="contact-email" href="mailto:${email}">${email}</a><!--/email_off-->`));
+    assert.match(html, /<option value="hiring">[^<]+<\/option>/);
+    const home = fs.readFileSync(path.join(root, 'public', lang, 'index.html'), 'utf8');
+    assert.ok(home.includes(`<!--email_off--><a class="home-contact__email" href="mailto:${email}">${email}</a><!--/email_off-->`));
+    assert.ok(home.includes(`href="/${lang}/projects/#project-bike-sharing"`));
+    assert.equal((home.match(/class="home-project"/g) || []).length, 3);
     for (const name of [...names, '_gotcha']) assert.match(html, new RegExp(`name="${name}"`));
   });
 }

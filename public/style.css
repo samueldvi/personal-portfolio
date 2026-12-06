@@ -159,6 +159,7 @@ p { margin-top: 0; }
 .text-link span { display: inline-block; transition: transform .2s ease; }
 .text-link:hover span { transform: translate(2px, -2px); }
 .home-projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.15rem; }
+.home-featured__more { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; margin-top: 1.15rem; padding-top: .8rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .94rem; }
 .home-project { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); text-decoration: none; transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
 .home-project:hover { transform: translateY(-4px); box-shadow: var(--shadow-lift); border-color: var(--accent); color: var(--ink); }
 .home-project:active { transform: translateY(-1px); }
