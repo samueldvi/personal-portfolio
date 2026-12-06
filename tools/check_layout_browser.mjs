@@ -173,9 +173,21 @@ try {
     }
   }
   await evaluate('delete document.documentElement.dataset.theme');
+ feature/portfolio-v3-experience
   await navigate('/en/');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
   assert(await evaluate(`getComputedStyle(document.body).backgroundColor === 'rgb(17, 25, 22)'`), 'automatic dark theme');
+  
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await navigate('/en/');
+  const automaticTheme = await evaluate(`(() => ({
+    requestedDark: matchMedia('(prefers-color-scheme: dark)').matches,
+    selectedTheme: document.documentElement.getAttribute('data-theme'),
+    background: getComputedStyle(document.body).backgroundColor
+  }))()`);
+  assert(automaticTheme.requestedDark && automaticTheme.selectedTheme !== 'light'
+    && automaticTheme.background === 'rgb(17, 25, 22)', 'automatic dark theme', automaticTheme);
+ main
   assert(await evaluate(`getComputedStyle(document.querySelector('.home-hero__flow i'), '::after').animationDuration !== '1.2s'`), 'reduced motion');
   await send('Emulation.setEmulatedMedia', { features: [] });
 
